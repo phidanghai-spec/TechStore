@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../services/prisma.service';
+import { SocketService } from '../services/socket.service';
 
 export class AdminController {
   // ==========================================
@@ -328,6 +329,42 @@ export class AdminController {
           isActive: isActive !== undefined ? Boolean(isActive) : true
         }
       });
+
+      // Tạo thông báo trong-app cho các khách hàng thuộc đúng hạng được áp dụng
+      const targetUsers = await prisma.user.findMany({
+        where: {
+          role: 'CUSTOMER',
+          ...(coupon.targetRank !== 'ALL' ? { rank: coupon.targetRank as any } : {}),
+        },
+        select: { id: true },
+      });
+
+      if (targetUsers.length > 0) {
+        const title = coupon.targetRank === 'ALL'
+          ? '🎁 Mã giảm giá mới dành cho bạn!'
+          : `🎁 Ưu đãi riêng dành cho khách hàng hạng ${coupon.targetRank}!`;
+        const message = `Sử dụng mã "${coupon.code}" để được giảm ${
+          coupon.discountType === 'PERCENTAGE' ? coupon.discountValue + '%' : coupon.discountValue.toLocaleString('vi-VN') + 'đ'
+        } cho đơn hàng tiếp theo.`;
+
+        await prisma.notification.createMany({
+          data: targetUsers.map((u) => ({
+            userId: u.id,
+            title,
+            message,
+            link: '/cart',
+          })),
+        });
+
+        // Bắn realtime cho những khách đang online (đã join room = userId của họ)
+        const io = SocketService.getIO();
+        if (io) {
+          targetUsers.forEach((u) => {
+            io.to(u.id).emit('new_notification', { title, message });
+          });
+        }
+      }
+
       return res.status(201).json({ message: 'Tạo mã giảm giá thành công.', coupon });
     } catch (error: any) {
       console.error('Create coupon error:', error);

@@ -74,6 +74,7 @@ model User {
   sentMessages ChatMessage[]   @relation("SentMessages")
   receivedMessages ChatMessage[] @relation("ReceivedMessages")
   warranties    Warranty[]
+  notifications Notification[]
 }
 
 model Category {
@@ -161,6 +162,20 @@ model Coupon {
   usedCount      Int          @default(0)
   expiryDate     DateTime
   createdAt      DateTime     @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model StockMovement {

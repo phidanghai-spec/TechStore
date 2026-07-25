@@ -3,14 +3,21 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { io, Socket } from 'socket.io-client';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'https://techstore-backend-l1zs.onrender.com';
+const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || BACKEND_URL;
 
 export default function Header() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [cartCount, setCartCount] = useState(0);
   const [user, setUser] = useState<{ fullName: string; role: string } | null>(null);
+
+  // Notification States
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
   // Trạng thái tìm kiếm tự động gợi ý (Autocomplete)
   const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -97,6 +104,50 @@ export default function Header() {
 
     return () => clearTimeout(delayDebounceFn);
   }, [searchQuery]);
+
+  // Lắng nghe thông báo trong-app & socket realtime
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    const storedUser = localStorage.getItem('user');
+    if (!token || !storedUser) return;
+
+    let userId = '';
+    try { userId = JSON.parse(storedUser).id; } catch (e) { return; }
+
+    // Lấy danh sách thông báo hiện có
+    fetch(`${BACKEND_URL}/api/notifications`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unreadCount || 0);
+      })
+      .catch(() => {});
+
+    // Lắng nghe thông báo realtime
+    const socket: Socket = io(SOCKET_URL, { withCredentials: true });
+    socket.emit('join_room', userId);
+    socket.on('new_notification', (payload: any) => {
+      setUnreadCount((prev) => prev + 1);
+      setNotifications((prev) => [{ ...payload, id: `temp_${Date.now()}`, isRead: false, createdAt: new Date().toISOString() }, ...prev]);
+    });
+
+    return () => { socket.disconnect(); };
+  }, []);
+
+  const handleOpenNotifDropdown = async () => {
+    setShowNotifDropdown((prev) => !prev);
+    if (unreadCount > 0) {
+      const token = localStorage.getItem('token');
+      await fetch(`${BACKEND_URL}/api/notifications/read-all`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}` },
+      }).catch(() => {});
+      setUnreadCount(0);
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -238,6 +289,38 @@ export default function Header() {
                     )}
                   </form>
                 </li>
+
+                {/* Notification Bell Icon */}
+                {user && (
+                  <li className="position-relative">
+                    <button onClick={handleOpenNotifDropdown} className="btn btn-link text-white p-0 position-relative me-1" aria-label="Thông báo" style={{ textDecoration: 'none' }}>
+                      <span style={{ fontSize: '1.2rem' }}>🔔</span>
+                      {unreadCount > 0 && (
+                        <span className="position-absolute badge rounded-pill bg-danger" style={{ top: '-4px', right: '-8px', fontSize: '0.6rem' }}>
+                          {unreadCount}
+                        </span>
+                      )}
+                    </button>
+                    {showNotifDropdown && (
+                      <div className="position-absolute bg-dark border border-secondary rounded p-2 text-start shadow-lg" style={{ top: '35px', right: 0, width: '300px', maxHeight: '350px', overflowY: 'auto', zIndex: 2000 }}>
+                        <div className="d-flex justify-content-between align-items-center border-bottom border-secondary pb-2 mb-2">
+                          <strong className="text-white fs-8">Thông báo của bạn</strong>
+                          {unreadCount > 0 && <span className="badge bg-danger fs-9">{unreadCount} mới</span>}
+                        </div>
+                        {notifications.length === 0 ? (
+                          <p className="text-secondary fs-8 text-center py-3 mb-0">Chưa có thông báo nào.</p>
+                        ) : (
+                          notifications.map((n: any) => (
+                            <div key={n.id} className="border-bottom border-secondary py-2 px-1 hover-bg-secondary rounded">
+                              <p className="text-white fs-8 fw-bold mb-1">{n.title}</p>
+                              <p className="text-secondary fs-9 mb-0">{n.message}</p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )}
 
                 {/* Cart Icon */}
                 <li className="position-relative">

@@ -200,10 +200,7 @@ export class SocketService {
     return this.io;
   }
 
-  public static getIO(): SocketIOServer {
-    if (!this.io) {
-      throw new Error('Socket.io has not been initialized.');
-    }
+  public static getIO(): SocketIOServer | null {
     return this.io;
   }
 }
