@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { io, Socket } from 'socket.io-client';
-import Header from '../../components/Header';
 import Footer from '../../components/Footer';
 import dynamic from 'next/dynamic';
 
@@ -30,6 +29,7 @@ const formatDate = (dateStr: string) => {
 export default function AdminPage() {
   const router = useRouter();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminInfo, setAdminInfo] = useState<{ fullName: string; email: string } | null>(null);
   // Trigger Vercel rebuild for admin warranty management
   const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'orders' | 'users' | 'coupons' | 'cskh' | 'chat' | 'warranties' | 'inventory'>('dashboard');
 
@@ -66,7 +66,18 @@ export default function AdminPage() {
   const [stockInQty, setStockInQty] = useState('');
   const [stockInNote, setStockInNote] = useState('');
 
-  // Inventory tab state
+  // Dashboard Filter State
+  const [statsStartDate, setStatsStartDate] = useState('');
+  const [statsEndDate, setStatsEndDate] = useState('');
+
+
+  const [warrantyFilterStatus, setWarrantyFilterStatus] = useState('');
+  const [warrantySearchQuery, setWarrantySearchQuery] = useState('');
+  const [updatingWarrantyId, setUpdatingWarrantyId] = useState<string | null>(null);
+  const [newWarrantyStatus, setNewWarrantyStatus] = useState<'RECEIVED' | 'PROCESSING' | 'COMPLETED' | 'REJECTED'>('RECEIVED');
+  const [newWarrantyResolution, setNewWarrantyResolution] = useState('');
+
+  // Stock Movement History State
   const [stockMovements, setStockMovements] = useState<any[]>([]);
   const [stockMovTotal, setStockMovTotal] = useState(0);
   const [stockMovPage, setStockMovPage] = useState(1);
@@ -79,10 +90,11 @@ export default function AdminPage() {
   const [invTxQty, setInvTxQty] = useState('');
   const [invTxNote, setInvTxNote] = useState('');
   const [invTxLoading, setInvTxLoading] = useState(false);
+  const [invPage, setInvPage] = useState(1);
+  const [invTotalPages, setInvTotalPages] = useState(1);
   const [invLoading, setInvLoading] = useState(false);
-  // Dashboard Filter State
-  const [statsStartDate, setStatsStartDate] = useState('');
-  const [statsEndDate, setStatsEndDate] = useState('');
+
+
 
   // Orders Filter State
   const [orderStartDate, setOrderStartDate] = useState('');
@@ -139,6 +151,7 @@ export default function AdminPage() {
         alert('Bạn không có quyền truy cập trang quản trị.');
         router.push('/account');
       } else {
+        setAdminInfo({ fullName: parsedUser.fullName, email: parsedUser.email });
         setIsAdmin(true);
       }
     } catch (e) {
@@ -902,9 +915,27 @@ export default function AdminPage() {
     );
   }
 
+  const handleAdminLogout = () => {
+    localStorage.removeItem('admin_token');
+    localStorage.removeItem('admin_user');
+    router.push('/account');
+  };
+
   return (
     <>
-      <Header />
+      <div className="d-flex justify-content-between align-items-center px-4 py-3 bg-dark border-bottom border-secondary">
+        <span className="text-white fw-bold fs-6">
+          TECH<span className="text-danger">STORE</span> <span className="text-secondary fs-8">/ Quản trị</span>
+        </span>
+        <div className="d-flex align-items-center gap-3">
+          <span className="text-secondary fs-8">
+            Xin chào, <span className="text-white fw-bold">{adminInfo?.fullName || 'Admin'}</span>
+          </span>
+          <button onClick={handleAdminLogout} className="btn btn-sm btn-outline-danger">
+            Đăng xuất
+          </button>
+        </div>
+      </div>
       <div className="bg-black text-white py-5 min-vh-100">
         <div className="container-fluid px-md-5">
           <h2 className="text-uppercase mb-5 pb-2 border-bottom border-secondary">Trang quản trị TechStore</h2>

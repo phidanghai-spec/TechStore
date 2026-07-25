@@ -34,6 +34,7 @@ export default function CheckoutPage() {
 
   // Modal gợi ý đăng nhập dành cho khách vãng lai
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showGuestConfirmModal, setShowGuestConfirmModal] = useState(false);
 
   // Giảm giá theo Cấp độ thành viên (Member Rank)
   const [userRank, setUserRank] = useState<'SILVER' | 'GOLD' | 'PLATINUM' | null>(null);
@@ -125,6 +126,16 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    const token = localStorage.getItem('token');
+    if (!token && !showGuestConfirmModal) {
+      setShowGuestConfirmModal(true);
+      return;
+    }
+    setShowGuestConfirmModal(false);
+    await submitOrder();
+  };
+
+  const submitOrder = async () => {
     setOrderError('');
     setIsSubmitting(true);
 
@@ -482,6 +493,42 @@ export default function CheckoutPage() {
               <div className="modal-footer border-0 justify-content-center">
                 <button onClick={() => setShowAuthModal(false)} className="btn btn-link text-secondary fs-8 text-decoration-none">
                   Tiếp tục mua hàng với tư cách khách
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showGuestConfirmModal && (
+        <div className="modal d-block" style={{ background: 'rgba(0,0,0,0.8)', zIndex: 9999 }}>
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content bg-dark border border-warning text-white p-2">
+              <div className="modal-header border-0">
+                <h5 className="fw-bold mb-0">⚠️ Xác nhận thông tin đơn hàng</h5>
+                <button onClick={() => setShowGuestConfirmModal(false)} className="btn-close btn-close-white" />
+              </div>
+              <div className="modal-body py-2">
+                <p className="text-secondary fs-8 mb-3">
+                  Bạn đang đặt hàng với tư cách <strong className="text-warning">khách vãng lai</strong> (chưa đăng nhập).
+                  Vui lòng kiểm tra kỹ thông tin bên dưới trước khi xác nhận.
+                </p>
+                <table className="table table-dark table-sm border-secondary fs-7">
+                  <tbody>
+                    <tr><td className="text-secondary" style={{ width: '35%' }}>Họ tên</td><td className="fw-bold">{customerName || <span className="text-danger">(chưa nhập)</span>}</td></tr>
+                    <tr><td className="text-secondary">Số điện thoại</td><td className="fw-bold">{customerPhone || <span className="text-danger">(chưa nhập)</span>}</td></tr>
+                    <tr><td className="text-secondary">Email</td><td className="fw-bold">{customerEmail || <span className="text-danger">(chưa nhập)</span>}</td></tr>
+                    <tr><td className="text-secondary">Địa chỉ giao hàng</td><td className="fw-bold">{customerAddress || <span className="text-danger">(chưa nhập)</span>}</td></tr>
+                    <tr><td className="text-secondary">Phương thức thanh toán</td><td className="fw-bold">{paymentMethod}</td></tr>
+                    <tr><td className="text-secondary">Số sản phẩm</td><td className="fw-bold">{cartItems.reduce((a, i) => a + i.quantity, 0)} sản phẩm</td></tr>
+                    <tr><td className="text-secondary">Tổng thanh toán</td><td className="fw-bold text-primary fs-6">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(totalAmount - discountAmount - rankDiscount)}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div className="modal-footer border-0 justify-content-between">
+                <button onClick={() => setShowGuestConfirmModal(false)} className="btn btn-outline-light btn-sm">← Quay lại chỉnh sửa</button>
+                <button onClick={() => submitOrder()} disabled={isSubmitting} className="btn btn-warning fw-bold btn-sm px-4">
+                  {isSubmitting ? 'Đang gửi đơn...' : 'Xác nhận & Đặt hàng'}
                 </button>
               </div>
             </div>

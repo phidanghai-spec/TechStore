@@ -60,6 +60,49 @@ export default function AccountPage() {
   // Modal chi tiết đơn hàng
   const [detailOrder, setDetailOrder] = useState<any | null>(null);
 
+  // State và hàm Đánh giá sản phẩm (Review)
+  const [reviewingItem, setReviewingItem] = useState<{ productId: string; productName: string } | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const [reviewedProductIds, setReviewedProductIds] = useState<string[]>([]);
+
+  const handleSubmitReview = async () => {
+    if (!reviewingItem) return;
+    if (!reviewComment.trim()) {
+      setReviewError('Vui lòng nhập nội dung nhận xét.');
+      return;
+    }
+    setReviewSubmitting(true);
+    setReviewError('');
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${BACKEND_URL}/api/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({
+          productId: reviewingItem.productId,
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setReviewedProductIds((prev) => [...prev, reviewingItem.productId]);
+        setReviewingItem(null);
+        setReviewComment('');
+        setReviewRating(5);
+      } else {
+        setReviewError(data.message || 'Không thể gửi đánh giá. Vui lòng thử lại.');
+      }
+    } catch (e) {
+      setReviewError('Lỗi kết nối máy chủ.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
   // Password change state
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -86,10 +129,19 @@ export default function AccountPage() {
       } else if (tokenParam && userParam) {
         try {
           const decodedUser = decodeURIComponent(userParam);
+          const parsed = JSON.parse(decodedUser);
+
+          if (parsed.role === 'ADMIN') {
+            localStorage.setItem('admin_token', tokenParam);
+            localStorage.setItem('admin_user', decodedUser);
+            const cleanUrl = window.location.protocol + '//' + window.location.host + '/admin';
+            window.location.href = cleanUrl;
+            return;
+          }
+
           localStorage.setItem('token', tokenParam);
           localStorage.setItem('user', decodedUser);
-          
-          const parsed = JSON.parse(decodedUser);
+
           setUser(parsed);
           setFullName(parsed.fullName);
           setPhone(parsed.phone);
@@ -199,14 +251,22 @@ export default function AccountPage() {
       const data = await res.json();
 
       if (res.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
-        // Lưu riêng phiên admin để có thể chạy song song với phiên khách hàng
-        // trên cùng trình duyệt (2 tab) mà không bị ghi đè lẫn nhau
         if (data.user.role === 'ADMIN') {
+          // Admin: CHỈ ghi vào admin_token/admin_user, KHÔNG đụng tới
+          // token/user dùng chung — để không ghi đè phiên khách hàng đang
+          // mở ở tab khác trên cùng trình duyệt. Sau đó chuyển thẳng sang
+          // trang quản trị vì admin không cần dùng trang /account chung.
           localStorage.setItem('admin_token', data.token);
           localStorage.setItem('admin_user', JSON.stringify(data.user));
+          setAuthSuccess('Đăng nhập thành công! Đang chuyển đến trang quản trị...');
+          setEmail('');
+          setPassword('');
+          router.push('/admin');
+          return;
         }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
         setUser(data.user);
         
         // Form preset
@@ -269,12 +329,17 @@ export default function AccountPage() {
       const data = await res.json();
 
       if (res.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
         if (data.user.role === 'ADMIN') {
           localStorage.setItem('admin_token', data.token);
           localStorage.setItem('admin_user', JSON.stringify(data.user));
+          setAuthSuccess('Đăng ký tài khoản thành công! Đang chuyển đến trang quản trị...');
+          setShowRegister(false);
+          router.push('/admin');
+          return;
         }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
         setUser(data.user);
         setIsLoggedIn(true);
         window.dispatchEvent(new Event('user-logged-in'));
@@ -399,12 +464,17 @@ export default function AccountPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
         if (data.user.role === 'ADMIN') {
           localStorage.setItem('admin_token', data.token);
           localStorage.setItem('admin_user', JSON.stringify(data.user));
+          setAuthSuccess('Đăng nhập thành công! Đang chuyển đến trang quản trị...');
+          setShowFacebookMock(false);
+          router.push('/admin');
+          return;
         }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
         setUser(data.user);
         setFullName(data.user.fullName);
         setPhone(data.user.phone);
@@ -836,6 +906,19 @@ export default function AccountPage() {
                                       />
                                       <span className="text-secondary">{item.product?.name}</span>
                                       <span className="text-secondary fs-8">x{item.quantity}</span>
+                                      {order.orderStatus === 'DELIVERED' && item.product?.id && (
+                                        reviewedProductIds.includes(item.product.id) ? (
+                                          <span className="badge bg-success bg-opacity-25 text-success fs-9 ms-2">✓ Đã đánh giá</span>
+                                        ) : (
+                                          <button
+                                            onClick={() => { setReviewingItem({ productId: item.product.id, productName: item.product.name }); setReviewError(''); setReviewRating(5); setReviewComment(''); }}
+                                            className="btn btn-outline-warning btn-sm rounded-pill px-2 py-0 ms-2"
+                                            style={{ fontSize: '0.68rem' }}
+                                          >
+                                            ⭐ Đánh giá
+                                          </button>
+                                        )
+                                      )}
                                     </div>
                                     <span className="text-white fw-bold">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(item.price * item.quantity)}</span>
                                   </div>
@@ -1312,6 +1395,36 @@ export default function AccountPage() {
         </div>
       )}
 
+      {reviewingItem && (
+        <div className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" style={{ background: 'rgba(0,0,0,0.75)', zIndex: 1055 }}>
+          <div className="bg-dark rounded p-4 max-w-600 w-100 mx-3 border border-secondary">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="text-white mb-0">Đánh giá sản phẩm</h5>
+              <button onClick={() => setReviewingItem(null)} className="btn-close btn-close-white" />
+            </div>
+            <p className="text-secondary fs-7">{reviewingItem.productName}</p>
+            <div className="mb-3">
+              <label className="text-secondary fs-8 d-block mb-1">Số sao</label>
+              <div className="fs-4">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <span key={star} onClick={() => setReviewRating(star)} style={{ cursor: 'pointer', color: star <= reviewRating ? '#ffc107' : '#495057' }}>★</span>
+                ))}
+              </div>
+            </div>
+            <div className="mb-3">
+              <label className="text-secondary fs-8 d-block mb-1">Nhận xét của bạn</label>
+              <textarea className="form-control bg-black text-white border-secondary" rows={3} value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} placeholder="Sản phẩm dùng có tốt không, có gì bạn muốn chia sẻ..." />
+            </div>
+            {reviewError && <div className="alert alert-danger fs-8 py-2">{reviewError}</div>}
+            <div className="d-flex gap-2 justify-content-end">
+              <button onClick={() => setReviewingItem(null)} className="btn btn-outline-secondary btn-sm">Huỷ</button>
+              <button onClick={handleSubmitReview} disabled={reviewSubmitting} className="btn btn-warning btn-sm">
+                {reviewSubmitting ? 'Đang gửi...' : 'Gửi đánh giá'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <style jsx>{`
         .max-w-600 {
