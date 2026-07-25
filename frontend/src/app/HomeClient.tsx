@@ -119,10 +119,18 @@ const MOCK_PRODUCTS = [
   }
 ];
 
+function getRankLabel(rank: string) {
+  if (rank === 'PLATINUM') return { text: 'Platinum', color: '#e5e4e2', discount: '5%' };
+  if (rank === 'GOLD') return { text: 'Gold', color: '#ffd700', discount: '2%' };
+  return { text: 'Silver', color: '#c0c0c0', discount: '0%' };
+}
+
 export default function HomeClient() {
   const [hotProducts, setHotProducts] = useState<any[]>([]);
   const [bestSellers, setBestSellers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState<{ fullName: string; rank: string } | null>(null);
+  const [recentlyViewed, setRecentlyViewed] = useState<any[]>([]);
 
   // Warranty Track State
   const [warrantyQuery, setWarrantyQuery] = useState('');
@@ -182,6 +190,20 @@ export default function HomeClient() {
   const [timeLeft, setTimeLeft] = useState({ hours: 0, minutes: 0, seconds: 0 });
 
   useEffect(() => {
+    // 0. Đọc thông tin user & sản phẩm đã xem gần đây từ localStorage
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      try {
+        const parsed = JSON.parse(storedUser);
+        setCurrentUser({ fullName: parsed.fullName, rank: parsed.rank || 'SILVER' });
+      } catch (e) { /* ignore */ }
+    }
+
+    try {
+      const raw = localStorage.getItem('recently_viewed');
+      if (raw) setRecentlyViewed(JSON.parse(raw));
+    } catch (e) { /* ignore */ }
+
     // 1. Fetch products from API
     const fetchProducts = async () => {
       try {
@@ -285,6 +307,22 @@ export default function HomeClient() {
           ))}
         </div>
       </section>
+
+      {currentUser && (
+        <div className="bg-dark text-white py-3 border-bottom border-secondary">
+          <div className="container-fluid px-md-5 d-flex align-items-center gap-2 fs-7">
+            <span>👋 Chào <strong className="text-primary">{currentUser.fullName}</strong>!</span>
+            <span className="badge" style={{ background: getRankLabel(currentUser.rank).color, color: '#000' }}>
+              {getRankLabel(currentUser.rank).text}
+            </span>
+            {getRankLabel(currentUser.rank).discount !== '0%' && (
+              <span className="text-secondary">
+                — bạn đang được giảm <strong className="text-warning">{getRankLabel(currentUser.rank).discount}</strong> mọi đơn hàng
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 2. Features Info bar */}
       <section className="py-4 bg-dark text-white border-bottom border-secondary">
@@ -468,6 +506,19 @@ export default function HomeClient() {
           )}
         </div>
       </section>
+
+      {recentlyViewed.length > 0 && (
+        <section className="py-5 bg-black border-top border-secondary">
+          <div className="container-fluid px-md-5">
+            <h4 className="text-uppercase m-0 text-white border-start border-primary border-4 ps-3 mb-4">🕒 ĐÃ XEM GẦN ĐÂY</h4>
+            <div className="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
+              {recentlyViewed.map((item: any) => (
+                <ProductCard key={item.id} product={item} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 6. BEST SELLERS Section */}
       <section className="py-5 bg-dark">

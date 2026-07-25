@@ -13,6 +13,45 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
   const [product, setProduct] = useState<any>(initialProduct);
   const [quantity, setQuantity] = useState(1);
   const [user, setUser] = useState<any>(null);
+  const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
+
+  // Lưu lịch sử xem sản phẩm gần đây (VIỆC 2)
+  useEffect(() => {
+    if (!product?.id) return;
+    try {
+      const raw = localStorage.getItem('recently_viewed');
+      let list: any[] = raw ? JSON.parse(raw) : [];
+      list = list.filter((p: any) => p.id !== product.id);
+      list.unshift({
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        originalPrice: product.originalPrice || product.price,
+        salePrice: product.salePrice || product.price,
+        stock: product.stock,
+        status: product.status || 'NORMAL',
+        imageUrl: product.imageUrl,
+        brand: product.brand,
+        avgRating: product.avgRating,
+        ratingsCount: product.ratingsCount,
+      });
+      list = list.slice(0, 8);
+      localStorage.setItem('recently_viewed', JSON.stringify(list));
+    } catch (e) { /* ignore */ }
+  }, [product?.id]);
+
+  // Lấy danh sách sản phẩm liên quan cùng danh mục (VIỆC 3)
+  useEffect(() => {
+    const categorySlug = product?.category?.slug;
+    if (!categorySlug) return;
+    fetch(`${BACKEND_URL}/api/products?category=${categorySlug}&limit=8`)
+      .then((res) => res.json())
+      .then((data) => {
+        const filtered = (data.products || []).filter((p: any) => p.id !== product.id);
+        setRelatedProducts(filtered.slice(0, 4));
+      })
+      .catch(() => setRelatedProducts([]));
+  }, [product?.category?.slug, product?.id]);
 
   // Tính phần trăm giảm giá sản phẩm
   const discountPercent = product && product.originalPrice > product.salePrice 
@@ -498,6 +537,31 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
         </div>
       </div>
+      {relatedProducts.length > 0 && (
+        <section className="py-5 bg-black border-top border-secondary">
+          <div className="container-fluid px-md-5">
+            <h4 className="text-uppercase m-0 text-white border-start border-primary border-4 ps-3 mb-4">🛒 SẢN PHẨM CÙNG DANH MỤC</h4>
+            <div className="row g-3">
+              {relatedProducts.map((p: any) => (
+                <div key={p.id} className="col-6 col-md-3">
+                  <a href={`/san-pham/${p.slug}`} className="text-decoration-none">
+                    <div className="card bg-dark border-secondary h-100 hover-border-primary transition-all">
+                      <img src={p.imageUrl} className="card-img-top" style={{ height: '160px', objectFit: 'contain', padding: '10px' }} />
+                      <div className="card-body p-3">
+                        <p className="text-white fs-7 fw-bold mb-1" style={{ minHeight: '2.4em' }}>{p.name}</p>
+                        <p className="text-primary fw-bold fs-7 mb-0">
+                          {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(p.salePrice || p.originalPrice || 0)}
+                        </p>
+                      </div>
+                    </div>
+                  </a>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       <ChatWidget />
       <Footer />
     </>
