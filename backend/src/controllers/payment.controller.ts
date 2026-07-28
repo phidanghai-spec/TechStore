@@ -87,6 +87,18 @@ export class PaymentController {
    * POST /api/payments/momo/ipn
    */
   public static async momoIpnCallback(req: Request, res: Response) {
+    // [DEBUG] Log toàn bộ IPN payload nhận từ MoMo
+    console.log('[MoMo IPN] Received callback:', JSON.stringify({
+      resultCode: req.body.resultCode,
+      message: req.body.message,
+      orderId: req.body.orderId,
+      transId: req.body.transId,
+      amount: req.body.amount,
+      payType: req.body.payType,
+      extraData: req.body.extraData ? req.body.extraData.substring(0, 30) + '...' : 'EMPTY',
+      hasSignature: !!req.body.signature,
+    }, null, 2));
+
     const { resultCode, extraData } = req.body;
 
     // Verify signature từ MoMo

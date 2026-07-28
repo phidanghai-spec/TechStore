@@ -119,6 +119,16 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 // Start Server
 server.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`Server is running on port ${PORT}`);
+
+  // ⚠️ Cảnh báo cấu hình email
+  const emailUser = process.env.EMAIL_USER || process.env.SMTP_USER;
+  const emailPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
+  if (!emailUser || !emailPass) {
+    console.warn('⚠️  [EMAIL] EMAIL_USER/EMAIL_PASS chưa được cấu hình — email xác nhận đơn hàng sẽ KHÔNG gửi được.');
+    console.warn('⚠️  [EMAIL] Vào Render Dashboard > Environment, thêm EMAIL_USER và EMAIL_PASS (Gmail App Password).');
+  } else {
+    console.log(`✅ [EMAIL] Cấu hình email OK — gửi từ: ${emailUser}`);
+  }
 });
 
 // Self-ping để tránh Render sleep (free tier cold start)

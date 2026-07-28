@@ -71,6 +71,18 @@ export class MomoService {
         lang,
       };
 
+      // [DEBUG] Log request body gửi lên MoMo (ẩn secret key)
+      console.log('[MoMo] Sending payment request:', JSON.stringify({
+        ...requestBody,
+        partnerCode: MOMO_PARTNER_CODE,
+        orderId: requestId,
+        amount: requestBody.amount,
+        redirectUrl: requestBody.redirectUrl,
+        ipnUrl: requestBody.ipnUrl,
+        requestType: requestBody.requestType,
+        signature: requestBody.signature ? '***HMAC***' : 'MISSING',
+      }, null, 2));
+
       const response = await fetch(MOMO_ENDPOINT, {
         method: 'POST',
         headers: {
@@ -81,6 +93,15 @@ export class MomoService {
       });
 
       const data = await response.json() as any;
+
+      // [DEBUG] Log full response từ MoMo
+      console.log('[MoMo] Response from MoMo API:', JSON.stringify({
+        httpStatus: response.status,
+        resultCode: data.resultCode,
+        message: data.message,
+        payUrl: data.payUrl ? '***URL***' : undefined,
+        qrCodeUrl: data.qrCodeUrl ? '***URL***' : undefined,
+      }, null, 2));
 
       if (data.resultCode === 0) {
         return {
@@ -138,7 +159,16 @@ export class MomoService {
         .update(rawSignature)
         .digest('hex');
 
-      return signature === expectedSignature;
+      const isMatch = signature === expectedSignature;
+      // [DEBUG] Log kết quả verify IPN signature
+      console.log('[MoMo IPN] Signature verification:', {
+        resultCode,
+        transId,
+        signatureMatch: isMatch,
+        receivedSignature: signature ? signature.substring(0, 16) + '...' : 'MISSING',
+        expectedSignature: expectedSignature.substring(0, 16) + '...',
+      });
+      return isMatch;
     } catch {
       return false;
     }

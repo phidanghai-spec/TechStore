@@ -31,6 +31,7 @@ export default function CheckoutPage() {
   // Trạng thái gửi đơn hàng & lỗi
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderError, setOrderError] = useState('');
+  const [momoError, setMomoError] = useState(''); // Lỗi MoMo riêng biệt — hiển thị inline thay vì alert()
 
   // Modal gợi ý đăng nhập dành cho khách vãng lai
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -193,12 +194,24 @@ export default function CheckoutPage() {
               window.location.href = momoData.payUrl;
               return;
             } else {
-              alert(`Đặt hàng thành công! Mã đơn: #${data.orderId.substring(0, 8).toUpperCase()}\n\nKhông thể kết nối cổng MoMo (${momoData.message || 'lỗi không xác định'}). Vui lòng thanh toán COD khi nhận hàng.`);
-              router.push('/');
+              // Hiển thị lỗi MoMo inline thay vì alert()
+              const errorDetail = momoData.message || 'Lỗi không xác định từ cổng MoMo';
+              setMomoError(
+                `Đặt hàng thành công! Mã đơn: #${data.orderId.substring(0, 8).toUpperCase()} — ` +
+                `Không thể kết nối cổng MoMo: ${errorDetail}. Đơn hàng vẫn được ghi nhận, ` +
+                `bạn có thể thanh toán COD khi nhận hàng hoặc liên hệ 1900 360 360.`
+              );
+              setIsSubmitting(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }
           } catch {
-            alert(`Đặt hàng thành công! Mã đơn: #${data.orderId.substring(0, 8).toUpperCase()}\n\nKhông thể mở cổng MoMo. Vui lòng thanh toán khi nhận hàng.`);
-            router.push('/');
+            setMomoError(
+              `Đặt hàng thành công! Mã đơn: #${data.orderId.substring(0, 8).toUpperCase()} — ` +
+              `Không thể kết nối cổng MoMo (lỗi mạng). Đơn hàng vẫn được ghi nhận, ` +
+              `bạn có thể thanh toán COD khi nhận hàng.`
+            );
+            setIsSubmitting(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }
         } else if (paymentMethod === 'VNPAY') {
           // Gọi VNPAY API để tạo link thanh toán
@@ -256,6 +269,26 @@ export default function CheckoutPage() {
           <h2 className="text-uppercase mb-5 pb-2 border-bottom border-secondary">Thanh toán đơn hàng</h2>
 
           {orderError && <div className="alert alert-danger mb-4">{orderError}</div>}
+
+          {momoError && (
+            <div className="alert mb-4" style={{
+              background: 'rgba(255,193,7,0.15)',
+              border: '1px solid rgba(255,193,7,0.5)',
+              borderRadius: '8px',
+              color: '#fff',
+              padding: '16px 20px',
+            }}>
+              <div className="d-flex align-items-start gap-3">
+                <span style={{ fontSize: '24px', flexShrink: 0 }}>⚠️</span>
+                <div>
+                  <strong style={{ color: '#ffc107', display: 'block', marginBottom: '6px' }}>
+                    Đặt hàng thành công — Lỗi cổng MoMo
+                  </strong>
+                  <span style={{ fontSize: '14px', opacity: 0.9 }}>{momoError}</span>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="row g-5">
             
