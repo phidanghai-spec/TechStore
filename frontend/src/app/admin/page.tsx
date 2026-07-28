@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { io, Socket } from 'socket.io-client';
 import Footer from '../../components/Footer';
+import Header from '../../components/Header';
 import dynamic from 'next/dynamic';
 
 const RevenueChart = dynamic(() => import('../../components/RevenueChart'), {
@@ -923,6 +924,7 @@ export default function AdminPage() {
 
   return (
     <>
+      <Header />
       <div className="d-flex justify-content-between align-items-center px-4 py-3 bg-dark border-bottom border-secondary">
         <span className="text-white fw-bold fs-6">
           TECH<span className="text-danger">STORE</span> <span className="text-secondary fs-8">/ Quản trị</span>

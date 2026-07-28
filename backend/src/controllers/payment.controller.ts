@@ -33,6 +33,135 @@ function getFrontendUrl(req: Request): string {
   return frontendUrl.replace(/\/$/, '');
 }
 
+async function processMomoPaymentResult(realOrderId: string, resultCode: number) {
+  const order = await prisma.order.findUnique({
+    where: { id: realOrderId },
+    include: { items: { include: { product: true } } }
+  });
+
+  if (!order) {
+    return { success: false, message: 'Đơn hàng không tồn tại.' };
+  }
+
+  if (resultCode === 0) {
+    // Giao dịch thành công
+    if (order.paymentStatus !== 'PAID') {
+      await prisma.order.update({
+        where: { id: realOrderId },
+        data: { paymentStatus: 'PAID' }
+      });
+
+      // Gửi email xác nhận thanh toán
+      if (order.customerEmail) {
+        await MailService.sendOrderConfirmationEmail(order.customerEmail, {
+          id: order.id,
+          customerName: order.customerName,
+          customerPhone: order.customerPhone,
+          customerAddress: order.customerAddress,
+          totalAmount: order.totalAmount,
+          discountAmount: order.discountAmount,
+          paymentMethod: order.paymentMethod,
+          items: (order.items || []).map((item: any) => ({
+            productName: item.product?.name || 'Sản phẩm',
+            quantity: item.quantity,
+            price: item.price
+          }))
+        });
+      }
+      console.log(`MoMo: Order ${realOrderId} marked as PAID.`);
+    }
+  } else {
+    // Giao dịch thất bại / người dùng hủy ➔ Đánh dấu FAILED và hoàn stock nếu cần
+    if (order.paymentStatus === 'PENDING') {
+      await prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: realOrderId },
+          data: { paymentStatus: 'FAILED', orderStatus: 'CANCELLED' }
+        });
+
+        // Hoàn lại tồn kho
+        for (const item of order.items) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } }
+          });
+        }
+      });
+      console.log(`MoMo: Order ${realOrderId} marked as FAILED, stock restored.`);
+    }
+  }
+
+  return { success: true, order };
+}
+
+async function processVnpayPaymentResult(orderId: string, responseCode: string, amount: number) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: { items: { include: { product: true } } }
+  });
+
+  if (!order) {
+    console.error(`VNPAY: Không tìm thấy đơn hàng #${orderId}`);
+    return { rspCode: '01', message: 'Order not found' };
+  }
+
+  if (amount > 0 && Math.abs(order.totalAmount - amount) > 1) {
+    console.error(`VNPAY: Sai lệch số tiền đơn #${order.id} (DB: ${order.totalAmount}, VNPAY: ${amount})`);
+    return { rspCode: '04', message: 'Amount invalid' };
+  }
+
+  if (order.paymentStatus === 'PAID') {
+    return { rspCode: '02', message: 'Order already confirmed' };
+  }
+
+  if (responseCode === '00') {
+    // Thanh toán thành công ➔ Cập nhật PAID
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { paymentStatus: 'PAID' }
+    });
+
+    // Gửi email xác nhận đơn hàng
+    if (order.customerEmail) {
+      await MailService.sendOrderConfirmationEmail(order.customerEmail, {
+        id: order.id,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerAddress: order.customerAddress,
+        totalAmount: order.totalAmount,
+        discountAmount: order.discountAmount,
+        paymentMethod: order.paymentMethod,
+        items: (order.items || []).map((item: any) => ({
+          productName: item.product?.name || 'Sản phẩm',
+          quantity: item.quantity,
+          price: item.price
+        }))
+      });
+    }
+    console.log(`VNPAY: Đơn hàng #${order.id} cập nhật thành công (PAID).`);
+  } else {
+    // Giao dịch không thành công ➔ Cập nhật FAILED + Hoàn tồn kho nếu đơn còn PENDING
+    if (order.paymentStatus === 'PENDING') {
+      await prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { paymentStatus: 'FAILED', orderStatus: 'CANCELLED' }
+        });
+
+        for (const item of order.items) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } }
+          });
+        }
+      });
+      console.log(`VNPAY: Đơn hàng #${order.id} thanh toán thất bại (Mã: ${responseCode}), đã hoàn lại kho.`);
+    }
+  }
+
+  return { rspCode: '00', message: 'Confirm Success', order };
+}
+
 export class PaymentController {
   /**
    * Tạo URL thanh toán MoMo và redirect
@@ -47,18 +176,30 @@ export class PaymentController {
     }
 
     try {
-      // Kiểm tra đơn hàng tồn tại
       const order = await prisma.order.findUnique({ where: { id: orderId } });
       if (!order) {
         return res.status(404).json({ message: 'Không tìm thấy đơn hàng.' });
       }
 
       const redirectUrl = `${FRONTEND_URL}/checkout/result`;
+
+      // Check MoMo Mock Mode
+      if (process.env.MOMO_MODE === 'mock') {
+        const baseUrl = getFrontendUrl(req);
+        const mockPayUrl = `${baseUrl}/checkout/momo-mock?orderId=${orderId}&amount=${Math.round(amount)}&redirectUrl=${encodeURIComponent(redirectUrl)}`;
+        console.log(`[MoMo] MOMO_MODE=mock active. Returning mock URL: ${mockPayUrl}`);
+        return res.status(200).json({
+          success: true,
+          payUrl: mockPayUrl,
+          requestId: `MOCK-${orderId}-${Date.now()}`
+        });
+      }
+
       const info = orderInfo || `TechStore - Thanh toán đơn hàng #${orderId.substring(0, 8).toUpperCase()}`;
 
       const result = await MomoService.createPaymentUrl(
         orderId,
-        Math.round(amount), // MoMo yêu cầu số nguyên VNĐ
+        Math.round(amount),
         info,
         redirectUrl
       );
@@ -121,68 +262,63 @@ export class PaymentController {
     }
 
     try {
-      const order = await prisma.order.findUnique({
-        where: { id: realOrderId },
-        include: { items: { include: { product: true } } }
-      });
-
-      if (!order) {
-        return res.status(404).json({ message: 'Đơn hàng không tồn tại.' });
+      const result = await processMomoPaymentResult(realOrderId, resultCode);
+      if (!result.success) {
+        return res.status(404).json({ message: result.message });
       }
-
-      if (resultCode === 0) {
-        // Giao dịch thành công
-        if (order.paymentStatus !== 'PAID') {
-          await prisma.order.update({
-            where: { id: realOrderId },
-            data: { paymentStatus: 'PAID' }
-          });
-
-          // Gửi email xác nhận thanh toán
-          if (order.customerEmail) {
-            await MailService.sendOrderConfirmationEmail(order.customerEmail, {
-              id: order.id,
-              customerName: order.customerName,
-              customerPhone: order.customerPhone,
-              customerAddress: order.customerAddress,
-              totalAmount: order.totalAmount,
-              discountAmount: order.discountAmount,
-              paymentMethod: order.paymentMethod,
-              items: (order.items || []).map((item: any) => ({
-                productName: item.product?.name || 'Sản phẩm',
-                quantity: item.quantity,
-                price: item.price
-              }))
-            });
-          }
-          console.log(`MoMo IPN: Order ${realOrderId} marked as PAID.`);
-        }
-      } else {
-        // Giao dịch thất bại / người dùng hủy ➔ Đánh dấu FAILED và hoàn stock nếu cần
-        if (order.paymentStatus === 'PENDING') {
-          await prisma.$transaction(async (tx) => {
-            const failedOrder = await tx.order.update({
-              where: { id: realOrderId },
-              data: { paymentStatus: 'FAILED', orderStatus: 'CANCELLED' }
-            });
-
-            // Hoàn lại tồn kho
-            for (const item of order.items) {
-              await tx.product.update({
-                where: { id: item.productId },
-                data: { stock: { increment: item.quantity } }
-              });
-            }
-          });
-          console.log(`MoMo IPN: Order ${realOrderId} marked as FAILED, stock restored.`);
-        }
-      }
-
-      // Luôn trả 200 cho MoMo để họ không retry
       return res.status(200).json({ message: 'IPN received' });
     } catch (error) {
       console.error('MoMo IPN callback error:', error);
       return res.status(500).json({ message: 'Lỗi xử lý IPN.' });
+    }
+  }
+
+  /**
+   * MoMo Mock Submit Gateway — Chỉ dùng khi MOMO_MODE === 'mock'
+   * POST /api/payments/momo/mock-submit
+   * Body: { orderId, amount, redirectUrl, status: 'success' | 'fail' }
+   */
+  public static async momoMockSubmit(req: Request, res: Response) {
+    // 1. Security Gate: Only allow if MOMO_MODE === 'mock'
+    if (process.env.MOMO_MODE !== 'mock') {
+      return res.status(403).json({ message: 'Chế độ giả lập MoMo (MOMO_MODE=mock) chưa được bật trên máy chủ.' });
+    }
+
+    const { orderId, amount, redirectUrl, status } = req.body;
+
+    if (!orderId) {
+      return res.status(400).json({ message: 'Thiếu mã đơn hàng.' });
+    }
+
+    // 2. Open-Redirect protection
+    const allowedBase = getFrontendUrl(req);
+    if (redirectUrl) {
+      const isValidRedirect =
+        redirectUrl.startsWith(allowedBase) ||
+        redirectUrl.startsWith('http://localhost:3000') ||
+        redirectUrl.startsWith('https://frontend-ruby-phi-14.vercel.app');
+
+      if (!isValidRedirect) {
+        return res.status(400).json({ message: 'URL chuyển hướng không hợp lệ (Open-Redirect Detected).' });
+      }
+    }
+
+    const resultCode = status === 'success' ? 0 : 1006;
+
+    try {
+      await processMomoPaymentResult(orderId, resultCode);
+
+      const targetRedirect = redirectUrl || `${allowedBase}/checkout/result`;
+      const finalRedirectUrl = `${targetRedirect}?orderId=${orderId}&paymentMethod=MOMO&resultCode=${resultCode}&success=${resultCode === 0 ? 'true' : 'false'}`;
+
+      console.log(`[MoMo Mock Submit] Order #${orderId} -> Result: ${status} (${resultCode})`);
+      return res.status(200).json({
+        success: true,
+        redirectUrl: finalRedirectUrl,
+      });
+    } catch (error: any) {
+      console.error('MoMo mock submit error:', error);
+      return res.status(500).json({ message: 'Lỗi hệ thống khi xử lý MoMo Mock Submit.' });
     }
   }
 
@@ -236,6 +372,19 @@ export class PaymentController {
       const order = await prisma.order.findUnique({ where: { id: orderId } });
       if (!order) {
         return res.status(404).json({ message: 'Không tìm thấy đơn hàng.' });
+      }
+
+      // Check VNPAY Mock Mode
+      if (process.env.VNPAY_MODE === 'mock') {
+        const baseUrl = getFrontendUrl(req);
+        const redirectUrl = `${baseUrl}/checkout/result`;
+        const mockPayUrl = `${baseUrl}/checkout/vnpay-mock?orderId=${orderId}&amount=${Math.round(amount)}&redirectUrl=${encodeURIComponent(redirectUrl)}`;
+        console.log(`[VNPAY] VNPAY_MODE=mock active. Returning mock URL: ${mockPayUrl}`);
+        return res.status(200).json({
+          success: true,
+          payUrl: mockPayUrl,
+          txnRef: `${orderId}_${Date.now()}`
+        });
       }
 
       const rawIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
@@ -303,79 +452,62 @@ export class PaymentController {
         return res.status(200).json({ RspCode: '97', Message: 'Invalid Checksum' });
       }
 
-      // 2. Tìm đơn hàng
-      const order = await prisma.order.findUnique({
-        where: { id: verify.orderId },
-        include: { items: { include: { product: true } } }
-      });
-
-      if (!order) {
-        console.error(`VNPAY IPN: Không tìm thấy đơn hàng #${verify.orderId}`);
-        return res.status(200).json({ RspCode: '01', Message: 'Order not found' });
-      }
-
-      // 3. Đối chiếu số tiền (cho phép sai số làm tròn cực nhỏ)
-      if (Math.abs(order.totalAmount - verify.amount) > 1) {
-        console.error(`VNPAY IPN: Sai lệch số tiền đơn #${order.id} (DB: ${order.totalAmount}, VNPAY: ${verify.amount})`);
-        return res.status(200).json({ RspCode: '04', Message: 'Amount invalid' });
-      }
-
-      // 4. Kiểm tra xem đơn đã được xác nhận chưa (Chống cập nhật trùng lặp)
-      if (order.paymentStatus === 'PAID') {
-        return res.status(200).json({ RspCode: '02', Message: 'Order already confirmed' });
-      }
-
-      // 5. Xử lý trạng thái kết quả từ VNPAY
-      if (verify.responseCode === '00') {
-        // Thanh toán thành công ➔ Cập nhật PAID
-        await prisma.order.update({
-          where: { id: order.id },
-          data: { paymentStatus: 'PAID' }
-        });
-
-        // Gửi email xác nhận đơn hàng
-        if (order.customerEmail) {
-          await MailService.sendOrderConfirmationEmail(order.customerEmail, {
-            id: order.id,
-            customerName: order.customerName,
-            customerPhone: order.customerPhone,
-            customerAddress: order.customerAddress,
-            totalAmount: order.totalAmount,
-            discountAmount: order.discountAmount,
-            paymentMethod: order.paymentMethod,
-            items: (order.items || []).map((item: any) => ({
-              productName: item.product?.name || 'Sản phẩm',
-              quantity: item.quantity,
-              price: item.price
-            }))
-          });
-        }
-        console.log(`VNPAY IPN: Đơn hàng #${order.id} cập nhật thành công (PAID).`);
-      } else {
-        // Giao dịch không thành công ➔ Cập nhật FAILED + Hoàn tồn kho nếu đơn còn PENDING
-        if (order.paymentStatus === 'PENDING') {
-          await prisma.$transaction(async (tx) => {
-            const cancelledOrder = await tx.order.update({
-              where: { id: order.id },
-              data: { paymentStatus: 'FAILED', orderStatus: 'CANCELLED' }
-            });
-
-            for (const item of order.items) {
-              await tx.product.update({
-                where: { id: item.productId },
-                data: { stock: { increment: item.quantity } }
-              });
-            }
-          });
-          console.log(`VNPAY IPN: Đơn hàng #${order.id} thanh toán thất bại (Mã: ${verify.responseCode}), đã hoàn lại kho.`);
-        }
-      }
-
-      // 6. Trả về đúng định dạng VNPAY yêu cầu: {"RspCode":"00","Message":"Confirm Success"}
-      return res.status(200).json({ RspCode: '00', Message: 'Confirm Success' });
+      const result = await processVnpayPaymentResult(verify.orderId, verify.responseCode, verify.amount);
+      return res.status(200).json({ RspCode: result.rspCode, Message: result.message });
     } catch (error: any) {
       console.error('VNPAY IPN error:', error);
       return res.status(200).json({ RspCode: '99', Message: 'Unknown error' });
     }
   }
+
+  /**
+   * VNPAY Mock Submit Gateway — Chỉ dùng khi VNPAY_MODE === 'mock'
+   * POST /api/payments/vnpay/mock-submit
+   * Body: { orderId, amount, redirectUrl, status: 'success' | 'fail' }
+   */
+  public static async vnpayMockSubmit(req: Request, res: Response) {
+    // 1. Security Gate: Only allow if VNPAY_MODE === 'mock'
+    if (process.env.VNPAY_MODE !== 'mock') {
+      return res.status(403).json({ message: 'Chế độ giả lập VNPAY (VNPAY_MODE=mock) chưa được bật trên máy chủ.' });
+    }
+
+    const { orderId, amount, redirectUrl, status } = req.body;
+
+    if (!orderId) {
+      return res.status(400).json({ message: 'Thiếu mã đơn hàng.' });
+    }
+
+    // 2. Open-Redirect protection
+    const allowedBase = getFrontendUrl(req);
+    if (redirectUrl) {
+      const isValidRedirect =
+        redirectUrl.startsWith(allowedBase) ||
+        redirectUrl.startsWith('http://localhost:3000') ||
+        redirectUrl.startsWith('https://frontend-ruby-phi-14.vercel.app');
+
+      if (!isValidRedirect) {
+        return res.status(400).json({ message: 'URL chuyển hướng không hợp lệ (Open-Redirect Detected).' });
+      }
+    }
+
+    const responseCode = status === 'success' ? '00' : '24';
+    const numAmount = Number(amount) || 0;
+
+    try {
+      await processVnpayPaymentResult(orderId, responseCode, numAmount);
+
+      const targetRedirect = redirectUrl || `${allowedBase}/checkout/result`;
+      const finalRedirectUrl = `${targetRedirect}?orderId=${orderId}&paymentMethod=VNPAY&vnp_ResponseCode=${responseCode}&success=${responseCode === '00' ? 'true' : 'false'}`;
+
+      console.log(`[VNPAY Mock Submit] Order #${orderId} -> Result: ${status} (${responseCode})`);
+      return res.status(200).json({
+        success: true,
+        redirectUrl: finalRedirectUrl,
+      });
+    } catch (error: any) {
+      console.error('VNPAY mock submit error:', error);
+      return res.status(500).json({ message: 'Lỗi hệ thống khi xử lý VNPAY Mock Submit.' });
+    }
+  }
 }
+
