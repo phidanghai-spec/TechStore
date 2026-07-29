@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { io, Socket } from 'socket.io-client';
 
@@ -259,15 +260,13 @@ export default function Header() {
                               className="suggestion-item d-flex align-items-center gap-2 p-2 rounded text-decoration-none text-white border-bottom border-secondary"
                               style={{ transition: 'background 0.2s', borderBottomColor: 'rgba(255,255,255,0.05) !important' }}
                             >
-                              <img 
+                              <Image 
                                 src={item.image || 'https://placehold.co/600x600/1a1a1a/ffffff?text=TechStore'} 
-                                width="40" 
-                                height="40" 
+                                width={40} 
+                                height={40} 
+                                alt={item.name || 'Gợi ý sản phẩm'}
                                 className="rounded" 
                                 style={{ objectFit: 'contain' }}
-                                onError={(e) => {
-                                  (e.target as HTMLImageElement).src = 'https://placehold.co/600x600/1a1a1a/ffffff?text=TechStore';
-                                }}
                               />
                               <div className="flex-grow-1 overflow-hidden text-start">
                                 <div className="fs-8 fw-bold text-truncate text-white">{item.name}</div>

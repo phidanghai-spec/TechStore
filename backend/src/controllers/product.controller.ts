@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import prisma from '../services/prisma.service';
 
 function removeVietnameseTones(str: string): string {
@@ -48,16 +49,18 @@ export class ProductController {
 
     try {
       // Build filters
-      const where: any = {
+      const andConditions: Prisma.ProductWhereInput[] = [
+        {
+          OR: [
+            { stock: { gt: 0 } },
+            { status: 'HOT' }
+          ]
+        }
+      ];
+
+      const where: Prisma.ProductWhereInput = {
         isVisible: true,
-        AND: [
-          {
-            OR: [
-              { stock: { gt: 0 } },
-              { status: 'HOT' }
-            ]
-          }
-        ]
+        AND: andConditions
       };
 
       if (category) {
@@ -84,7 +87,7 @@ export class ProductController {
 
       if (search) {
         const cleanSearch = (search as string).trim();
-        where.AND.push({
+        andConditions.push({
           OR: [
             { name: { contains: cleanSearch } },
             { brand: { contains: cleanSearch } },
@@ -167,7 +170,7 @@ export class ProductController {
       const productsWithRating = paginatedProducts.map(p => {
         const ratingsCount = p.reviews.length;
         const avgRating = ratingsCount > 0 
-          ? p.reviews.reduce((acc, curr) => acc + curr.rating, 0) / ratingsCount
+          ? p.reviews.reduce((acc: number, curr: { rating: number }) => acc + curr.rating, 0) / ratingsCount
           : 0; // Mặc định 0 sao nếu chưa có đánh giá
         
         // Remove reviews list to keep response lightweight
@@ -239,7 +242,7 @@ export class ProductController {
       // Calculate rating
       const ratingsCount = product.reviews.length;
       const avgRating = ratingsCount > 0
-        ? product.reviews.reduce((acc, curr) => acc + curr.rating, 0) / ratingsCount
+        ? product.reviews.reduce((acc: number, curr: { rating: number }) => acc + curr.rating, 0) / ratingsCount
         : 0; // Mặc định 0 sao nếu chưa có đánh giá
 
       return res.status(200).json({
@@ -283,7 +286,7 @@ export class ProductController {
         .split(/\s+/)
         .filter(word => word.length > 0);
 
-      const matchedProducts = products.filter(product => {
+      const matchedProducts = products.filter((product: Prisma.ProductGetPayload<{ include: { category: true } }>) => {
         const name = removeVietnameseTones(product.name);
         const prBrand = removeVietnameseTones(product.brand);
         const description = removeVietnameseTones(product.description);
@@ -299,7 +302,7 @@ export class ProductController {
         );
       }).slice(0, 5);
 
-      const suggestions = matchedProducts.map(p => {
+      const suggestions = matchedProducts.map((p: Prisma.ProductGetPayload<{ include: { category: true } }>) => {
         const discountPercent = p.originalPrice > p.salePrice 
           ? Math.round(((p.originalPrice - p.salePrice) / p.originalPrice) * 100) 
           : 0;

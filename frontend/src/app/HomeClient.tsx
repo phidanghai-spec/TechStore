@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import dynamic from 'next/dynamic';
@@ -274,10 +275,12 @@ export default function HomeClient() {
           >
             {/* Optimized background image */}
             <div className="position-absolute w-100 h-100 top-0 start-0 z-0">
-              <img
+              <Image
                 src={slide.image}
-                alt={slide.title}
-                style={{ objectFit: 'cover', width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 }}
+                alt={slide.title || 'TechStore Banner'}
+                fill
+                sizes="100vw"
+                style={{ objectFit: 'cover' }}
                 className="opacity-50"
               />
             </div>
@@ -439,11 +442,13 @@ export default function HomeClient() {
               <div key={i} className="col">
                 <Link href={`/shop?category=${cat.slug}`} className="text-decoration-none text-white text-center d-block bg-dark p-3 rounded hover-border-primary border border-secondary transition-all">
                   <div className="ratio ratio-1x1 mb-3 bg-black rounded overflow-hidden position-relative">
-                    <img 
+                    <Image 
                       src={cat.img} 
-                      alt={cat.name} 
-                      className="p-2 w-100 h-100" 
-                      style={{ objectFit: 'contain', position: 'absolute', top: 0, left: 0 }} 
+                      alt={cat.name || 'Danh mục sản phẩm'} 
+                      fill
+                      sizes="(max-width: 768px) 50vw, 16vw"
+                      className="p-2" 
+                      style={{ objectFit: 'contain' }} 
                     />
                   </div>
                   <h6 className="m-0 fs-7">{cat.name}</h6>

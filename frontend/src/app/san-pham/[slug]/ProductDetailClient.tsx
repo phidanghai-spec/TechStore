@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import Header from '../../../components/Header';
 import Footer from '../../../components/Footer';
 import dynamic from 'next/dynamic';
@@ -301,14 +302,12 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                     <div className="sold-out-overlay fs-5 py-2 px-3" style={{ backgroundColor: '#555555' }}>HẾT HÀNG</div>
                   )
                 )}
-                <img 
+                <Image 
                   src={displayImage || 'https://placehold.co/600x600/1a1a1a/ffffff?text=TechStore'} 
-                  alt={product.name} 
-                  className="img-fluid" 
-                  style={{ maxHeight: '380px', objectFit: 'contain', width: 'auto' }}
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = 'https://placehold.co/600x600/1a1a1a/ffffff?text=TechStore';
-                  }}
+                  alt={product.name || 'Ảnh chi tiết sản phẩm'} 
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  style={{ objectFit: 'contain', padding: '16px' }}
                 />
               </div>
             </div>
@@ -546,7 +545,15 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                 <div key={p.id} className="col-6 col-md-3">
                   <a href={`/san-pham/${p.slug}`} className="text-decoration-none">
                     <div className="card bg-dark border-secondary h-100 hover-border-primary transition-all">
-                      <img src={p.imageUrl} className="card-img-top" style={{ height: '160px', objectFit: 'contain', padding: '10px' }} />
+                      <div className="position-relative overflow-hidden" style={{ height: '160px' }}>
+                        <Image 
+                          src={p.imageUrl || 'https://placehold.co/600x600/1a1a1a/ffffff?text=TechStore'} 
+                          alt={p.name || 'Sản phẩm liên quan'} 
+                          fill
+                          sizes="(max-width: 768px) 50vw, 25vw"
+                          style={{ objectFit: 'contain', padding: '10px' }} 
+                        />
+                      </div>
                       <div className="card-body p-3">
                         <p className="text-white fs-7 fw-bold mb-1" style={{ minHeight: '2.4em' }}>{p.name}</p>
                         <p className="text-primary fw-bold fs-7 mb-0">

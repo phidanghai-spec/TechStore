@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useState } from 'react';
 import { validateProductImage } from '../utils/image';
 
@@ -120,11 +121,13 @@ export default function ProductCard({ product }: ProductCardProps) {
         {/* Product Image Link */}
         <div className="image-holder position-relative overflow-hidden rounded bg-dark d-flex align-items-center justify-content-center" style={{ height: '220px' }}>
           <Link href={`/san-pham/${slug}`} className="w-100 h-100 d-flex align-items-center justify-content-center position-relative">
-            <img 
+            <Image 
               src={imgSrc} 
-              alt={name} 
-              className="product-image transition-transform duration-300 hover-scale w-100 h-100"
-              style={{ objectFit: 'contain', padding: '10px', position: 'absolute', top: 0, left: 0 }}
+              alt={name || 'Sản phẩm TechStore'} 
+              fill
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+              className="product-image transition-transform duration-300 hover-scale"
+              style={{ objectFit: 'contain', padding: '10px' }}
               onError={() => {
                 setImgSrc('https://placehold.co/600x600/1a1a1a/ffffff?text=TechStore');
               }}
