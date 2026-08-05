@@ -192,13 +192,26 @@ export default function HomeClient() {
 
   useEffect(() => {
     // 0. Đọc thông tin user & sản phẩm đã xem gần đây từ localStorage
-    const storedUser = localStorage.getItem('user');
-    if (storedUser) {
-      try {
-        const parsed = JSON.parse(storedUser);
-        setCurrentUser({ fullName: parsed.fullName, rank: parsed.rank || 'SILVER' });
-      } catch (e) { /* ignore */ }
-    }
+    const loadUser = () => {
+      const storedUser = localStorage.getItem('user');
+      const storedAdminUser = localStorage.getItem('admin_user');
+      if (storedUser) {
+        try {
+          const parsed = JSON.parse(storedUser);
+          setCurrentUser({ fullName: parsed.fullName || 'Bạn', rank: parsed.rank || 'SILVER' });
+        } catch (e) { /* ignore */ }
+      } else if (storedAdminUser) {
+        try {
+          const parsed = JSON.parse(storedAdminUser);
+          // Admin cũng thấy banner chào mừng
+          setCurrentUser({ fullName: parsed.fullName || 'Admin', rank: parsed.rank || 'SILVER' });
+        } catch (e) { /* ignore */ }
+      }
+    };
+
+    loadUser();
+    // Cập nhật banner ngay khi user đăng nhập mà không cần reload trang
+    window.addEventListener('user-logged-in', loadUser);
 
     try {
       const raw = localStorage.getItem('recently_viewed');
@@ -257,6 +270,7 @@ export default function HomeClient() {
     return () => {
       clearInterval(slideInterval);
       clearInterval(timerInterval);
+      window.removeEventListener('user-logged-in', loadUser);
     };
   }, []);
 

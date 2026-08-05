@@ -62,7 +62,10 @@ export default function CheckoutClient() {
     }
 
     // 2. Load User Profile if logged in
+    // Ưu tiên: (1) user thông thường, (2) admin_user, (3) hiện modal khách
     const storedUser = localStorage.getItem('user');
+    const storedAdminUser = localStorage.getItem('admin_user');
+
     if (storedUser) {
       try {
         const user = JSON.parse(storedUser);
@@ -71,6 +74,18 @@ export default function CheckoutClient() {
         setCustomerEmail(user.email || '');
         setCustomerAddress(user.address || '');
         setUserRank(user.rank || null);
+      } catch (e) {
+        // ignore
+      }
+    } else if (storedAdminUser) {
+      // Admin dùng admin_token để test mua hàng
+      try {
+        const adminUser = JSON.parse(storedAdminUser);
+        setCustomerName(adminUser.fullName || 'Admin');
+        setCustomerPhone(adminUser.phone || '');
+        setCustomerEmail(adminUser.email || '');
+        setCustomerAddress(adminUser.address || '');
+        setUserRank(adminUser.rank || null);
       } catch (e) {
         // ignore
       }
@@ -127,7 +142,7 @@ export default function CheckoutClient() {
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem('token') || localStorage.getItem('admin_token');
     if (!token && !showGuestConfirmModal) {
       setShowGuestConfirmModal(true);
       return;
@@ -140,7 +155,8 @@ export default function CheckoutClient() {
     setOrderError('');
     setIsSubmitting(true);
 
-    const token = localStorage.getItem('token');
+    // Ưu tiên user token, fallback admin_token
+    const token = localStorage.getItem('token') || localStorage.getItem('admin_token');
     const headers: Record<string, string> = {
       'Content-Type': 'application/json'
     };

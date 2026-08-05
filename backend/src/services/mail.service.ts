@@ -72,7 +72,13 @@ export class MailService {
   ): Promise<void> {
     const formattedTotal = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(order.totalAmount);
     const formattedDiscount = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(order.discountAmount);
-    const payMethodName = order.paymentMethod === 'COD' ? 'Thanh toán COD (khi nhận hàng)' : order.paymentMethod === 'MOMO' ? 'Ví điện tử MoMo' : 'Cổng thanh toán PayPal';
+    const payMethodName = order.paymentMethod === 'COD' 
+      ? 'Thanh toán COD (khi nhận hàng)' 
+      : order.paymentMethod === 'MOMO' 
+        ? 'Ví điện tử MoMo' 
+        : order.paymentMethod === 'VNPAY' 
+          ? 'Cổng thanh toán VNPay' 
+          : 'Thanh toán online';
 
     const itemsHtml = order.items.map(item => `
       <tr>
