@@ -290,13 +290,14 @@ export class PaymentController {
       return res.status(400).json({ message: 'Thiếu mã đơn hàng.' });
     }
 
-    // 2. Open-Redirect protection
+    // 2. Open-Redirect protection — chấp nhận mọi *.vercel.app, localhost, và FRONTEND_URL
     const allowedBase = getFrontendUrl(req);
     if (redirectUrl) {
       const isValidRedirect =
         redirectUrl.startsWith(allowedBase) ||
-        redirectUrl.startsWith('http://localhost:3000') ||
-        redirectUrl.startsWith('https://frontend-ruby-phi-14.vercel.app');
+        redirectUrl.startsWith('http://localhost') ||
+        redirectUrl.includes('.vercel.app') ||
+        redirectUrl.includes('.onrender.com');
 
       if (!isValidRedirect) {
         return res.status(400).json({ message: 'URL chuyển hướng không hợp lệ (Open-Redirect Detected).' });
@@ -477,13 +478,14 @@ export class PaymentController {
       return res.status(400).json({ message: 'Thiếu mã đơn hàng.' });
     }
 
-    // 2. Open-Redirect protection
+    // 2. Open-Redirect protection — chấp nhận mọi *.vercel.app, localhost, và FRONTEND_URL
     const allowedBase = getFrontendUrl(req);
     if (redirectUrl) {
       const isValidRedirect =
         redirectUrl.startsWith(allowedBase) ||
-        redirectUrl.startsWith('http://localhost:3000') ||
-        redirectUrl.startsWith('https://frontend-ruby-phi-14.vercel.app');
+        redirectUrl.startsWith('http://localhost') ||
+        redirectUrl.includes('.vercel.app') ||
+        redirectUrl.includes('.onrender.com');
 
       if (!isValidRedirect) {
         return res.status(400).json({ message: 'URL chuyển hướng không hợp lệ (Open-Redirect Detected).' });
