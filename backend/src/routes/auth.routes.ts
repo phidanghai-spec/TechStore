@@ -11,6 +11,7 @@ router.post('/change-password', verifyToken, AuthController.changePassword);
 router.post('/forgot-password', AuthController.forgotPassword);
 router.post('/reset-password', AuthController.resetPassword);
 router.put('/profile', verifyToken, AuthController.updateProfile);
+router.post('/test-email', AuthController.testEmail);
 
 // Facebook OAuth
 router.get('/facebook', FacebookAuthController.loginRedirect);

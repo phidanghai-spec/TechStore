@@ -296,4 +296,39 @@ export class AuthController {
       return res.status(500).json({ message: 'Đã xảy ra lỗi khi cập nhật thông tin cá nhân.' });
     }
   }
+
+  /**
+   * Test gửi Email (POST /api/auth/test-email)
+   */
+  public static async testEmail(req: Request, res: Response) {
+    const { email } = req.body;
+    const targetEmail = email || 'phidanghai@gmail.com';
+
+    try {
+      await MailService.sendOrderConfirmationEmail(targetEmail, {
+        id: 'TEST-' + Date.now().toString().substring(6),
+        customerName: 'Khách hàng Thử nghiệm',
+        customerPhone: '0901234567',
+        customerAddress: '123 Đường Demo, TP.HCM',
+        totalAmount: 15990000,
+        discountAmount: 500000,
+        paymentMethod: 'COD',
+        items: [
+          { productName: 'iPhone 16 Pro Max 256GB (Đơn hàng thử nghiệm)', quantity: 1, price: 16490000 }
+        ]
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: `Đã phát lệnh gửi email thử nghiệm đến ${targetEmail}. Vui lòng kiểm tra Hộp thư đến (và Hộp thư Rác/Spam).`
+      });
+    } catch (error: any) {
+      console.error('Test email error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Lỗi gửi email thử nghiệm.',
+        error: error?.message || String(error)
+      });
+    }
+  }
 }

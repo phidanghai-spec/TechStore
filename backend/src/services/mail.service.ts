@@ -3,28 +3,51 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const smtpHost = process.env.EMAIL_HOST || process.env.SMTP_HOST || 'smtp.gmail.com';
-const smtpPort = process.env.EMAIL_PORT || process.env.SMTP_PORT || '587';
-const smtpUser = process.env.EMAIL_USER || process.env.SMTP_USER;
-const smtpPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
-const smtpFrom = process.env.EMAIL_USER || process.env.SMTP_USER || 'support@techstore.vn';
+function getTransporter() {
+  const smtpHost = process.env.EMAIL_HOST || process.env.SMTP_HOST || 'smtp.gmail.com';
+  const smtpPort = process.env.EMAIL_PORT || process.env.SMTP_PORT || '587';
+  const smtpUser = process.env.EMAIL_USER || process.env.SMTP_USER;
+  const smtpPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
 
-const transporter = nodemailer.createTransport({
-  host: smtpHost,
-  port: parseInt(smtpPort),
-  secure: smtpPort === '465', // true for 465, false for other ports
-  auth: {
-    user: smtpUser,
-    pass: smtpPass,
-  },
-});
+  if (!smtpUser || !smtpPass) {
+    throw new Error('Chưa cấu hình EMAIL_USER hoặc EMAIL_PASS trên server.');
+  }
+
+  if (smtpHost.includes('gmail')) {
+    return nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+    });
+  }
+
+  return nodemailer.createTransport({
+    host: smtpHost,
+    port: parseInt(smtpPort),
+    secure: smtpPort === '465',
+    auth: {
+      user: smtpUser,
+      pass: smtpPass,
+    },
+    tls: {
+      rejectUnauthorized: false
+    }
+  });
+}
 
 export class MailService {
+  private static getSmtpFrom(): string {
+    return process.env.EMAIL_USER || process.env.SMTP_USER || 'support@techstore.vn';
+  }
+
   /**
    * Send Password Reset Link
    */
   public static async sendResetPasswordEmail(email: string, token: string, clientUrl: string): Promise<void> {
     const resetLink = `${clientUrl}/reset-password?token=${token}`;
+    const smtpFrom = this.getSmtpFrom();
     
     const mailOptions = {
       from: `"TechStore Support" <${smtpFrom}>`,
@@ -47,6 +70,7 @@ export class MailService {
       `,
     };
 
+    const transporter = getTransporter();
     await transporter.sendMail(mailOptions);
   }
 
@@ -88,6 +112,7 @@ export class MailService {
       </tr>
     `).join('');
 
+    const smtpFrom = this.getSmtpFrom();
     const mailOptions = {
       from: `"TechStore Store" <${smtpFrom}>`,
       to: email,
@@ -135,12 +160,12 @@ export class MailService {
       `,
     };
 
-    // Use try-catch so that if email setup is invalid, it won't block the checkout process flow
     try {
+      const transporter = getTransporter();
       await transporter.sendMail(mailOptions);
-      console.log(`Order confirmation email sent to ${email}`);
-    } catch (err) {
-      console.error('Failed to send order email, email config might be missing/incorrect:', err);
+      console.log(`✅ [EMAIL] Gửi email xác nhận đơn hàng thành công tới: ${email}`);
+    } catch (err: any) {
+      console.error(`❌ [EMAIL ERROR] Không thể gửi email tới ${email}:`, err?.message || err);
     }
   }
 }
