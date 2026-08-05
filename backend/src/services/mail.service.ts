@@ -150,10 +150,12 @@ export class MailService {
 
     try {
       const transporter = getTransporter();
-      await transporter.sendMail(mailOptions);
-      console.log(`✅ [EMAIL] Gửi email xác nhận đơn hàng thành công tới: ${email}`);
+      const info = await transporter.sendMail(mailOptions);
+      console.log(`✅ [EMAIL] Gửi email xác nhận đơn hàng thành công tới: ${email}`, info.messageId);
+      return info;
     } catch (err: any) {
       console.error(`❌ [EMAIL ERROR] Không thể gửi email tới ${email}:`, err?.message || err);
+      throw err;
     }
   }
 }
