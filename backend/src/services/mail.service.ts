@@ -7,7 +7,11 @@ function getTransporter() {
   const smtpUser = process.env.EMAIL_USER || process.env.SMTP_USER;
   const smtpPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
   const smtpHost = process.env.EMAIL_HOST || process.env.SMTP_HOST || 'smtp.gmail.com';
-  const smtpPort = parseInt(process.env.EMAIL_PORT || process.env.SMTP_PORT || '465', 10);
+  let rawPort = process.env.EMAIL_PORT || process.env.SMTP_PORT || '465';
+  if (rawPort === '587' && (process.env.RENDER || process.env.NODE_ENV === 'production' || smtpHost.includes('gmail'))) {
+    rawPort = '465';
+  }
+  const smtpPort = parseInt(rawPort, 10);
 
   if (!smtpUser || !smtpPass) {
     throw new Error('Chưa cấu hình EMAIL_USER hoặc EMAIL_PASS trên server.');
