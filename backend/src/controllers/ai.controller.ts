@@ -225,7 +225,7 @@ async function generateSmartFallbackAnswer(query: string): Promise<FallbackResul
 
   // Tư vấn sản phẩm
   if (productsToDisplay.length > 0) {
-    const itemsText = productsToDisplay.map(p => {
+    const itemsText = productsToDisplay.map((p: typeof productsToDisplay[0]) => {
       const priceFormatted = new Intl.NumberFormat('vi-VN').format(p.salePrice);
       const stockText = p.stock > 0 ? `Còn ${p.stock} sp` : 'Hết hàng';
       return `• **${p.name}**\n  - Giá bán: **${priceFormatted}đ** (${stockText})\n  - Thương hiệu: ${p.brand} (${p.category?.name})\n  - Xem chi tiết: /san-pham/${p.slug}`;

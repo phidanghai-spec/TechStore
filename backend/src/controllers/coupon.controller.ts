@@ -98,7 +98,7 @@ export class CouponController {
         orderBy: { createdAt: 'desc' }
       });
 
-      const eligibleCoupons = allActiveCoupons.filter(c => {
+      const eligibleCoupons = allActiveCoupons.filter((c: typeof allActiveCoupons[0]) => {
         if (c.usedCount >= c.maxUsage) return false;
         return isRankEligible(userRank, c.targetRank);
       });

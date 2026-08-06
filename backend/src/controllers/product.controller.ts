@@ -118,7 +118,7 @@ export class ProductController {
           .split(/\s+/)
           .filter(word => word.length > 0);
 
-        filteredProducts = filteredProducts.filter(product => {
+        filteredProducts = filteredProducts.filter((product: typeof allMatchingProducts[0]) => {
           const name = removeVietnameseTones(product.name);
           const prBrand = removeVietnameseTones(product.brand);
           const description = removeVietnameseTones(product.description);
@@ -136,7 +136,7 @@ export class ProductController {
       }
 
       if (ram || storage) {
-        filteredProducts = filteredProducts.filter(product => {
+        filteredProducts = filteredProducts.filter((product: typeof allMatchingProducts[0]) => {
           try {
             const descObj = JSON.parse(product.description);
             let matchesRam = true;
@@ -167,7 +167,7 @@ export class ProductController {
       const paginatedProducts = filteredProducts.slice(skip, skip + limitNum);
 
       // Map average ratings
-      const productsWithRating = paginatedProducts.map(p => {
+      const productsWithRating = paginatedProducts.map((p: typeof paginatedProducts[0]) => {
         const ratingsCount = p.reviews.length;
         const avgRating = ratingsCount > 0 
           ? p.reviews.reduce((acc: number, curr: { rating: number }) => acc + curr.rating, 0) / ratingsCount

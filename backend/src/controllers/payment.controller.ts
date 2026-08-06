@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { MomoService } from '../services/momo.service';
 import { VnpayService } from '../services/vnpay.service';
 import prisma from '../services/prisma.service';
@@ -73,7 +74,7 @@ async function processMomoPaymentResult(realOrderId: string, resultCode: number)
   } else {
     // Giao dịch thất bại / người dùng hủy ➔ Đánh dấu FAILED và hoàn stock nếu cần
     if (order.paymentStatus === 'PENDING') {
-      await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         await tx.order.update({
           where: { id: realOrderId },
           data: { paymentStatus: 'FAILED', orderStatus: 'CANCELLED' }
@@ -142,7 +143,7 @@ async function processVnpayPaymentResult(orderId: string, responseCode: string, 
   } else {
     // Giao dịch không thành công ➔ Cập nhật FAILED + Hoàn tồn kho nếu đơn còn PENDING
     if (order.paymentStatus === 'PENDING') {
-      await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         await tx.order.update({
           where: { id: order.id },
           data: { paymentStatus: 'FAILED', orderStatus: 'CANCELLED' }

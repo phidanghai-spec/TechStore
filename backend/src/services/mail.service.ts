@@ -81,7 +81,7 @@ export class MailService {
         price: number;
       }>;
     }
-  ): Promise<void> {
+  ): Promise<import('nodemailer').SentMessageInfo> {
     const formattedTotal = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(order.totalAmount);
     const formattedDiscount = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(order.discountAmount);
     const payMethodName = order.paymentMethod === 'COD' 

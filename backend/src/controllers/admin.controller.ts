@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import prisma from '../services/prisma.service';
 import { SocketService } from '../services/socket.service';
 
@@ -348,7 +349,7 @@ export class AdminController {
         } cho đơn hàng tiếp theo.`;
 
         await prisma.notification.createMany({
-          data: targetUsers.map((u) => ({
+          data: targetUsers.map((u: { id: string }) => ({
             userId: u.id,
             title,
             message,
@@ -359,7 +360,7 @@ export class AdminController {
         // Bắn realtime cho những khách đang online (đã join room = userId của họ)
         const io = SocketService.getIO();
         if (io) {
-          targetUsers.forEach((u) => {
+          targetUsers.forEach((u: { id: string }) => {
             io.to(u.id).emit('new_notification', { title, message });
           });
         }
@@ -636,7 +637,7 @@ export class AdminController {
       // Xử lý hoàn kho tự động nếu bị hủy bởi Admin
       if (orderStatus === 'CANCELLED' && order.orderStatus !== 'CANCELLED') {
         const adminUser = (req as any).user;
-        await prisma.$transaction(async (tx) => {
+        await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
           await tx.order.update({
             where: { id },
             data: {
@@ -664,7 +665,7 @@ export class AdminController {
       }
 
       // Cập nhật thông thường và tự động kích hoạt bảo hành
-      const updatedOrder = await prisma.$transaction(async (tx) => {
+      const updatedOrder = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         const ord = await tx.order.update({
           where: { id },
           data: updateData
@@ -750,12 +751,12 @@ export class AdminController {
         where: dateFilter
       });
 
-      const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+      const totalRevenue = deliveredOrders.reduce((sum: number, order: typeof deliveredOrders[0]) => sum + order.totalAmount, 0);
 
       // 2. Payment Method Split
       const codRevenue = deliveredOrders
-        .filter(o => o.paymentMethod === 'COD')
-        .reduce((sum, order) => sum + order.totalAmount, 0);
+        .filter((o: typeof deliveredOrders[0]) => o.paymentMethod === 'COD')
+        .reduce((sum: number, order: typeof deliveredOrders[0]) => sum + order.totalAmount, 0);
       
       const onlineRevenue = totalRevenue - codRevenue;
 
@@ -810,7 +811,7 @@ export class AdminController {
           cod: codRevenue,
           online: onlineRevenue
         },
-        statusCounts: statusCounts.reduce((acc: any, curr) => {
+        statusCounts: statusCounts.reduce((acc: Record<string, number>, curr: typeof statusCounts[0]) => {
           acc[curr.orderStatus] = curr._count.id;
           return acc;
         }, {}),
@@ -843,7 +844,7 @@ export class AdminController {
     try {
       const qty = parseInt(quantity);
 
-      const result = await prisma.$transaction(async (tx) => {
+      const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         // Tăng tồn kho sản phẩm
         const updatedProduct = await tx.product.update({
           where: { id },
@@ -909,7 +910,7 @@ export class AdminController {
         });
       }
 
-      const result = await prisma.$transaction(async (tx) => {
+      const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         // Giảm tồn kho sản phẩm
         const updatedProduct = await tx.product.update({
           where: { id },

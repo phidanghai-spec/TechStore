@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { isRankEligible } from './coupon.controller';
 import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
@@ -37,7 +38,7 @@ export class OrderController {
       const orderItemsData: any[] = [];
 
       for (const item of items) {
-        const p = dbProducts.find(prod => prod.id === item.productId);
+        const p = dbProducts.find((prod: typeof dbProducts[0]) => prod.id === item.productId);
         if (!p) {
           return res.status(400).json({ message: `Sản phẩm ID ${item.productId} không tồn tại.` });
         }
@@ -129,7 +130,7 @@ export class OrderController {
       const finalAmount = totalAmount - discountAmount;
 
       // 3. Process Transaction
-      const result = await prisma.$transaction(async (tx) => {
+      const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         // Create Order
         const order = await tx.order.create({
           data: {
@@ -361,7 +362,7 @@ export class OrderController {
       }
 
       // Process Cancellation in Transaction
-      await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         // Update Order Status
         await tx.order.update({
           where: { id },
