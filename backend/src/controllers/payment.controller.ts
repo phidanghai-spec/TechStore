@@ -4,6 +4,7 @@ import { MomoService } from '../services/momo.service';
 import { VnpayService } from '../services/vnpay.service';
 import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
+import { SocketService } from '../services/socket.service';
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
@@ -70,8 +71,25 @@ async function processMomoPaymentResult(realOrderId: string, resultCode: number)
         }).catch((err) => {
           console.error(`❌ [MOMO EMAIL ERROR] Gửi email thất bại cho đơn #${order.id}:`, err?.message || err);
         });
+        // Tạo thông báo In-App & Bắn Socket
+        if (order.userId) {
+          prisma.notification.create({
+            data: {
+              userId: order.userId,
+              title: '💳 Thanh toán MoMo thành công!',
+              message: `Đơn hàng #${order.id.substring(0, 8).toUpperCase()} đã thanh toán thành công qua ví MoMo.`,
+              link: '/account'
+            }
+          }).then((notif) => {
+            const io = SocketService.getIO();
+            if (io) {
+              io.to(order.userId!).emit('new_notification', { title: notif.title, message: notif.message });
+            }
+          }).catch((err) => console.error('Payment notification error:', err));
+        }
+
+        console.log(`MoMo: Order ${realOrderId} marked as PAID.`);
       }
-      console.log(`MoMo: Order ${realOrderId} marked as PAID.`);
     }
   } else {
     // Giao dịch thất bại / người dùng hủy ➔ Đánh dấu FAILED và hoàn stock nếu cần
@@ -142,8 +160,25 @@ async function processVnpayPaymentResult(orderId: string, responseCode: string, 
       }).catch((err) => {
         console.error(`❌ [VNPAY EMAIL ERROR] Gửi email thất bại cho đơn #${order.id}:`, err?.message || err);
       });
+      // Tạo thông báo In-App & Bắn Socket
+      if (order.userId) {
+        prisma.notification.create({
+          data: {
+            userId: order.userId,
+            title: '💳 Thanh toán VNPay thành công!',
+            message: `Đơn hàng #${order.id.substring(0, 8).toUpperCase()} đã thanh toán thành công qua VNPay.`,
+            link: '/account'
+          }
+        }).then((notif) => {
+          const io = SocketService.getIO();
+          if (io) {
+            io.to(order.userId!).emit('new_notification', { title: notif.title, message: notif.message });
+          }
+        }).catch((err) => console.error('Payment notification error:', err));
+      }
+
+      console.log(`VNPAY: Đơn hàng #${order.id} cập nhật thành công (PAID).`);
     }
-    console.log(`VNPAY: Đơn hàng #${order.id} cập nhật thành công (PAID).`);
   } else {
     // Giao dịch không thành công ➔ Cập nhật FAILED + Hoàn tồn kho nếu đơn còn PENDING
     if (order.paymentStatus === 'PENDING') {

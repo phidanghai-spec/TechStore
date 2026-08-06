@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { isRankEligible } from './coupon.controller';
 import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
+import { SocketService } from '../services/socket.service';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 
 export class OrderController {
@@ -241,6 +242,23 @@ export class OrderController {
         }).catch((err) => {
           console.error(`❌ [ORDER EMAIL] Gửi email thất bại cho đơn ${result.id}, email ${customerEmail}:`, err?.message || err);
         });
+      }
+
+      // 5. Create In-App Notification & Socket Event if user is logged in
+      if (userId) {
+        prisma.notification.create({
+          data: {
+            userId,
+            title: '🛍️ Đặt hàng thành công!',
+            message: `Đơn hàng #${result.id.substring(0, 8).toUpperCase()} trị giá ${new Intl.NumberFormat('vi-VN').format(finalAmount)}đ đã được tiếp nhận.`,
+            link: '/account'
+          }
+        }).then((notif) => {
+          const io = SocketService.getIO();
+          if (io) {
+            io.to(userId).emit('new_notification', { title: notif.title, message: notif.message });
+          }
+        }).catch((err) => console.error('Create order notification error:', err));
       }
 
       return res.status(201).json({
