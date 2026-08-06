@@ -136,36 +136,6 @@ export default function AdminPage() {
   const socketRef = useRef<Socket | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Test Email State
-  const [testEmailAddr, setTestEmailAddr] = useState('danghaiphi@gmail.com');
-  const [testEmailLoading, setTestEmailLoading] = useState(false);
-  const [testEmailResult, setTestEmailResult] = useState<{ success: boolean; message: string } | null>(null);
-  const [showTestEmailModal, setShowTestEmailModal] = useState(false);
-
-  const handleSendTestEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!testEmailAddr.trim()) return;
-    setTestEmailLoading(true);
-    setTestEmailResult(null);
-
-    try {
-      const res = await fetch(`${BACKEND_URL}/api/auth/test-email`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: testEmailAddr.trim() })
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setTestEmailResult({ success: true, message: data.message });
-      } else {
-        setTestEmailResult({ success: false, message: data.message || data.error || 'Lỗi gửi email.' });
-      }
-    } catch (err: any) {
-      setTestEmailResult({ success: false, message: 'Lỗi kết nối máy chủ.' });
-    } finally {
-      setTestEmailLoading(false);
-    }
-  };
 
   // Xác thực quyền Admin khi mở trang Quản trị (CHỈ dùng admin_token và admin_user)
   useEffect(() => {
@@ -964,61 +934,11 @@ export default function AdminPage() {
           <span className="text-secondary fs-8">
             Xin chào, <span className="text-white fw-bold">{adminInfo?.fullName || 'Admin'}</span>
           </span>
-          <button onClick={() => { setShowTestEmailModal(true); setTestEmailResult(null); }} className="btn btn-sm btn-outline-info">
-            📧 Test Gửi Email
-          </button>
           <button onClick={handleAdminLogout} className="btn btn-sm btn-outline-danger">
             Đăng xuất
           </button>
         </div>
       </div>
-
-      {/* Modal Test Gửi Email */}
-      {showTestEmailModal && (
-        <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 1060 }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content bg-dark text-white border border-info shadow-lg">
-              <div className="modal-header border-secondary">
-                <h5 className="modal-title text-info">📧 Thử nghiệm Gửi Email Đơn hàng</h5>
-                <button type="button" className="btn-close btn-close-white" onClick={() => setShowTestEmailModal(false)}></button>
-              </div>
-              <form onSubmit={handleSendTestEmail}>
-                <div className="modal-body">
-                  <p className="text-secondary fs-7 mb-3">
-                    Nhập địa chỉ email bất kỳ bạn muốn kiểm tra. Hệ thống sẽ phát một email đơn hàng mẫu từ máy chủ Render về địa chỉ này.
-                  </p>
-                  
-                  <div className="mb-3">
-                    <label className="form-label fs-7 text-white">Địa chỉ email nhận thư:</label>
-                    <input
-                      type="email"
-                      className="form-control bg-black text-white border-secondary"
-                      placeholder="VD: danghaiphi@gmail.com"
-                      value={testEmailAddr}
-                      onChange={(e) => setTestEmailAddr(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  {testEmailResult && (
-                    <div className={`alert ${testEmailResult.success ? 'alert-success' : 'alert-danger'} fs-7 mb-0`}>
-                      {testEmailResult.message}
-                    </div>
-                  )}
-                </div>
-                <div className="modal-footer border-secondary">
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowTestEmailModal(false)}>
-                    Đóng
-                  </button>
-                  <button type="submit" className="btn btn-info btn-sm fw-bold" disabled={testEmailLoading}>
-                    {testEmailLoading ? '⏳ Đang gửi email...' : '🚀 Bấm Gửi Thử Ngay'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
       <div className="bg-black text-white py-5 min-vh-100">
         <div className="container-fluid px-md-5">
           <h2 className="text-uppercase mb-5 pb-2 border-bottom border-secondary">Trang quản trị TechStore</h2>
