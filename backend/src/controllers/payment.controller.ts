@@ -186,7 +186,7 @@ export class PaymentController {
         return res.status(404).json({ message: 'Không tìm thấy đơn hàng.' });
       }
 
-      const redirectUrl = `${FRONTEND_URL}/checkout/result`;
+      const redirectUrl = `${getFrontendUrl(req)}/checkout/result`;
 
       // Check MoMo Mock Mode
       if (process.env.MOMO_MODE === 'mock') {
