@@ -6,20 +6,22 @@ dotenv.config();
 function getTransporter() {
   const smtpUser = process.env.EMAIL_USER || process.env.SMTP_USER;
   const smtpPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
+  const smtpHost = process.env.EMAIL_HOST || process.env.SMTP_HOST || 'smtp.gmail.com';
+  const smtpPort = parseInt(process.env.EMAIL_PORT || process.env.SMTP_PORT || '587', 10);
 
   if (!smtpUser || !smtpPass) {
     throw new Error('Chưa cấu hình EMAIL_USER hoặc EMAIL_PASS trên server.');
   }
 
   return nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true, // Dùng SSL trực tiếp ở cổng 465 (ổn định hơn cổng 587 trên Cloud Render)
+    host: smtpHost,
+    port: smtpPort,
+    secure: smtpPort === 465,
     auth: {
       user: smtpUser,
       pass: smtpPass,
     },
-    connectionTimeout: 10000, // Timeout 10 giây tránh treo socket
+    connectionTimeout: 10000,
     greetingTimeout: 5000,
     socketTimeout: 10000,
   });
