@@ -67,6 +67,8 @@ async function processMomoPaymentResult(realOrderId: string, resultCode: number)
             quantity: item.quantity,
             price: item.price
           }))
+        }).catch((err) => {
+          console.error(`❌ [MOMO EMAIL ERROR] Gửi email thất bại cho đơn #${order.id}:`, err?.message || err);
         });
       }
       console.log(`MoMo: Order ${realOrderId} marked as PAID.`);
@@ -137,6 +139,8 @@ async function processVnpayPaymentResult(orderId: string, responseCode: string, 
           quantity: item.quantity,
           price: item.price
         }))
+      }).catch((err) => {
+        console.error(`❌ [VNPAY EMAIL ERROR] Gửi email thất bại cho đơn #${order.id}:`, err?.message || err);
       });
     }
     console.log(`VNPAY: Đơn hàng #${order.id} cập nhật thành công (PAID).`);

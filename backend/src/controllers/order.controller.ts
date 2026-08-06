@@ -226,7 +226,7 @@ export class OrderController {
         return order;
       });
 
-      // 4. Send Confirmation Email (Async)
+      // 4. Send Confirmation Email (Async - Non-blocking fire-and-forget with error handler)
       MailService.sendOrderConfirmationEmail(customerEmail, {
         id: result.id,
         customerName,
@@ -236,6 +236,8 @@ export class OrderController {
         discountAmount,
         paymentMethod,
         items: orderItemsData
+      }).catch((err) => {
+        console.error(`❌ [ORDER EMAIL] Gửi email thất bại cho đơn ${result.id}, email ${customerEmail}:`, err?.message || err);
       });
 
       return res.status(201).json({

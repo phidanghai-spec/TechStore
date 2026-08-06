@@ -9,6 +9,14 @@ import prisma from './services/prisma.service';
 // Load environment variables
 dotenv.config();
 
+// Global process error safety handlers to prevent process crashes on unhandled errors
+process.on('unhandledRejection', (reason) => {
+  console.error('⚠️ [UNHANDLED REJECTION]', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('⚠️ [UNCAUGHT EXCEPTION]', err);
+});
+
 const app = express();
 const server = http.createServer(app);
 const PORT = process.env.PORT || 5000;
