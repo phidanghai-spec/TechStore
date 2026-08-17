@@ -1,195 +1,385 @@
-# 🛒 TechStore - Website Bán Điện Thoại & Phụ Kiện
+# TechStore.vn
 
-## 🌐 Link Demo
-- **Website:** https://frontend-ruby-phi-14.vercel.app
-- **API:** https://techstore-backend-l1zs.onrender.com
+> A full-stack e-commerce platform for electronics — built as a graduation project, covering the complete shopping lifecycle from product browsing to order tracking and warranty management.
 
-## 👤 Tài Khoản Demo
-| Vai trò | Email | Mật khẩu |
-|---------|-------|---------|
-| Admin | admin@techstore.vn | Admin@123 |
-| Bạch Kim | platinum@test.vn | Test@123 |
-| Vàng | gold@test.vn | Test@123 |
-| Bạc | silver@test.vn | Test@123 |
+[![Live Demo](https://img.shields.io/badge/Live_Demo-frontend--ruby--phi--14.vercel.app-000000?logo=vercel&logoColor=white)](https://frontend-ruby-phi-14.vercel.app/)
 
-## 🛠 Tech Stack
-- **Frontend:** Next.js (App Router, TypeScript) + Bootstrap 5 + Recharts + Socket.io client → **Vercel**
-- **Backend:** Node.js + Express.js + TypeScript + Socket.io + Prisma ORM + Nodemailer → **Render**
-- **Database:** TiDB Cloud (MySQL compatible) – Singapore region
-- **Real-time:** Socket.io
-- **ORM:** Prisma
-
-## ⚠️ Lưu ý khi demo
-Backend chạy trên Render free tier.
-Nếu request đầu tiên chậm (~15-30 giây) là bình thường do server khởi động lại (cold start).
-Sau lần đầu, tốc độ phản hồi sẽ bình thường trở lại.
+![Next.js](https://img.shields.io/badge/Next.js-16.2-black?logo=next.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4.19-000000?logo=express&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-5.14-2D3748?logo=prisma&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
+![Socket.io](https://img.shields.io/badge/Socket.io-4.7-010101?logo=socket.io&logoColor=white)
+![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Vercel](https://img.shields.io/badge/Frontend-Vercel-000000?logo=vercel&logoColor=white)
+![Render](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 ---
 
-## 🚀 Tính năng nổi bật
+## 📸 Demo
 
-### Khách hàng:
-- **Đăng ký/Đăng nhập (JWT):** Bảo mật, hỗ trợ đổi mật khẩu và quên mật khẩu gửi link khôi phục qua email.
-- **Trang chủ động:** Hiển thị hàng HOT, Flash Sale đếm ngược thời gian thực, tự động gắn nhãn "CHÁY HÀNG" khi sản phẩm HOT hết hàng.
-- **Bộ lọc nâng cao:** Lọc động theo RAM, dung lượng SSD, giá, hãng và tìm kiếm từ khóa.
-- **Giỏ hàng & Đặt hàng:** Thanh toán COD, MoMo, PayPal, tích điểm thành viên thăng hạng (Bạc/Vàng/Bạch Kim), áp dụng mã giảm giá và gửi mail xác nhận.
-- **Chat trực tuyến:** Widget chat Socket.io nổi hỗ trợ thời gian thực kèm chỉ báo admin đang gõ chữ.
-- **Đánh giá & Hỏi đáp:** Tương tác trực tiếp trên sản phẩm (chỉ khách đã mua sản phẩm thành công mới được đánh giá).
-- **Tối ưu SEO:** Đường dẫn thân thiện Việt hóa (`/san-pham/[slug]`), sinh động Open Graph và JSON-LD Schemas (Breadcrumb, Product, Organization) tự động.
-- **Tốc độ vượt trội:** Compression nén gzip, Cache-Control ở API & Next.js static, Lazy dynamic loading, nén ảnh thông minh bằng Sharp.
+<!-- ============================================================
+  SCREENSHOT GUIDE — Replace placeholders with real images.
+  Create the folder  docs/screenshots/  in this repo, then add:
 
-### Admin:
-- **Dashboard Thống kê:** Xuất biểu đồ đường doanh thu (Recharts), tỷ lệ COD vs Online, trạng thái đơn hàng.
-- **Quản lý Hàng hóa:** CRUD sản phẩm, tự động trừ tồn kho khi đặt hàng và cộng lại khi hủy đơn, ẩn hiện sản phẩm.
-- **Quản lý đơn hàng:** Duyệt đơn, phân công shipper, cập nhật trạng thái giao và thu hồi công nợ COD của shipper.
-- **Quản lý người dùng:** Khóa/mở khóa tài khoản khách hàng, thêm/sửa thông tin user.
-- **CSKH:** Trả lời hỏi đáp và phê duyệt ẩn/hiện đánh giá.
-- **Quản lý Bảo hành:** Cấp mã bảo hành, theo dõi thời hạn và thay đổi trạng thái bảo hành thiết bị.
+  1. homepage.png
+     Full homepage: hero banner slider (3 slides), "Hot Products" section,
+     "Best Sellers" section, flash-sale countdown timer,
+     recently-viewed row, warranty lookup widget at the bottom.
+
+  2. shop.png
+     /shop page: sidebar filters (category, brand, price range,
+     RAM/Storage), product grid with HOT/BEST_SELLER badges, pagination.
+
+  3. product-detail.png
+     A single product page: image, price + discount %, specs table,
+     Reviews & Q&A tabs, Add-to-cart button, related products row.
+
+  4. checkout.png
+     /checkout: order summary, payment method selector
+     (COD / MoMo / VNPay), coupon input, rank-discount line item.
+
+  5. momo-mock.png
+     MoMo in-app sandbox at /checkout/momo-mock.
+
+  6. account.png
+     /account logged-in dashboard: Profile, Orders (with cancel &
+     review), Loyalty Points + rank badge, Warranties, Vouchers tabs.
+
+  7. admin-dashboard.png
+     /admin dashboard: revenue chart (Recharts), order-status counts,
+     COD vs. online split, date-range filter.
+
+  8. admin-products.png
+     Admin Products tab: product table, stock indicator,
+     Create/Edit form.
+
+  9. admin-chat.png
+     Admin Chat tab: real-time support inbox (Socket.io messages).
+
+  10. chat-widget.png
+      ChatWidget bubble open (bottom-right): TechBot AI response +
+      "Tư vấn viên" (live agent) tab visible.
+  ============================================================ -->
+
+![Homepage](./docs/screenshots/homepage.png)
+*Homepage — hero banner, hot products, flash-sale countdown*
+
+![Shop Page](./docs/screenshots/shop.png)
+*Shop — filter sidebar, product grid with status badges*
+
+![Checkout](./docs/screenshots/checkout.png)
+*Checkout — multi-payment methods, coupon, rank discount*
+
+![Admin Dashboard](./docs/screenshots/admin-dashboard.png)
+*Admin — revenue chart, order status breakdown*
 
 ---
 
-## 📁 Cấu trúc thư mục
+## ✨ Features
+
+### Customer-facing
+
+- **Product catalogue** — browse by category, brand, price range, RAM, storage; full-text search with Vietnamese accent normalization; server-side pagination (12 products/page).
+- **Product detail** — discount percentage display, related products by category, recently-viewed history (localStorage), image fallback validation.
+- **Reviews & Q&A** — star-rating reviews (1–5) and Q&A submission; only verified purchasers can leave a review.
+- **Shopping cart** — persistent cart via `localStorage`; supports multiple items and quantity adjustment.
+- **Checkout** — guest checkout (no account required) and authenticated checkout; coupon code redemption; automatic member-rank discount (Gold 2 %, Platinum 5 %).
+- **Payment** — COD, MoMo (in-app mock sandbox at `/checkout/momo-mock`), VNPay (in-app mock sandbox at `/checkout/vnpay-mock`); order-confirmation email sent via Nodemailer on successful payment.
+- **Order tracking** — public tracking page (`/tra-cuu-don-hang`); authenticated users see full order history with date-range filter; self-service cancellation with reason.
+- **Warranty lookup** — public widget on homepage: search by phone number or warranty code; personal warranty list in account dashboard.
+- **Loyalty programme** — Silver / Gold / Platinum ranks based on accumulated points; rank badge shown in account and applied automatically at checkout.
+- **Vouchers** — view and copy eligible coupon codes from the account dashboard.
+- **AI Chatbot (TechBot)** — RAG-style chatbot powered by Anthropic Claude; queries the live product database to return accurate pricing and specs; includes context-aware follow-up question suggestions.
+- **Live support chat** — real-time customer ↔ admin messaging via Socket.io; guest users are auto-provisioned as temporary accounts; admin receives a push notification on new messages.
+- **In-app notifications** — notification bell for order-status changes and other system events.
+- **Facebook OAuth** — social sign-in via Facebook (OAuth 2.0).
+- **Password reset** — forgot-password email with a secure reset link (Gmail SMTP via Nodemailer).
+
+### Admin panel (`/admin`)
+
+- **Dashboard** — total revenue, COD vs. online payment split, order-status breakdown, filterable daily revenue chart (Recharts), date-range filter.
+- **Product management** — create, edit, soft-delete products; auto-slug generation; visibility toggle; status labels (HOT / BEST_SELLER / NORMAL).
+- **Inventory** — stock-in (import) and manual stock-out with a full `StockMovement` audit log; filter by date, type, and product.
+- **Order management** — view all orders; update status (PENDING → APPROVED → SHIPPING → DELIVERED); assign delivery staff; cancel with reason.
+- **User management** — view all users; create users; reset passwords; lock / unlock accounts.
+- **Coupon management** — create percentage or fixed-amount coupons with expiry date, minimum order value, usage cap, and target member rank; toggle active/inactive; delete.
+- **Q&A moderation** — answer customer questions; delete Q&As.
+- **Review moderation** — toggle review approval/visibility.
+- **Warranty management** — view all warranties; update repair status; add notes.
+- **Live support inbox** — real-time chat with customers; typing indicators.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| **Frontend** | Next.js 16.2, React 19, TypeScript 5, Tailwind CSS 4 |
+| **Charts / QR** | Recharts 3.8, qrcode.react 4.2 |
+| **Real-time (client)** | Socket.io Client 4.8 |
+| **Backend** | Express.js 4.19, TypeScript 5, Node.js ≥ 20 |
+| **ORM** | Prisma 5.14 |
+| **Database** | MySQL 8.0 — compatible with TiDB Cloud (MySQL wire protocol) |
+| **Real-time (server)** | Socket.io 4.7 |
+| **Auth** | JWT (`jsonwebtoken 9`), bcrypt, Facebook OAuth |
+| **Email** | Nodemailer 6.9 — Gmail SMTP, SSL port 465 |
+| **AI** | Anthropic Claude (`@anthropic-ai/sdk`) |
+| **Image processing** | Sharp 0.33 |
+| **DevOps** | Docker Compose (local dev), Vercel (frontend), Render (backend) |
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+graph TD
+    subgraph "Client Browser"
+        A["Next.js 16 Frontend (Vercel)"]
+    end
+
+    subgraph "Backend — Render"
+        B["Express.js REST API\n/api/* (Port 5000)"]
+        C["Socket.io Server\nReal-time chat"]
+    end
+
+    subgraph "Data Layer"
+        D[("MySQL 8 / TiDB Cloud\nPrisma ORM")]
+    end
+
+    subgraph "External Services"
+        E["Anthropic Claude API\nTechBot AI"]
+        F["MoMo Payment\n(mock sandbox)"]
+        G["VNPay Payment\n(mock sandbox)"]
+        H["Gmail SMTP\nNodemailer"]
+        I["Facebook OAuth 2.0"]
+    end
+
+    A -- "HTTPS REST" --> B
+    A -- "WebSocket" --> C
+    B -- "Prisma Client" --> D
+    C -- "Prisma Client" --> D
+    B --> E
+    B --> F
+    B --> G
+    B --> H
+    B --> I
+```
+
+**Request flow:**
+1. The browser renders Next.js pages (SSR / SSG) served from Vercel.
+2. Client components hit `NEXT_PUBLIC_API_URL` for REST data and `NEXT_PUBLIC_SOCKET_URL` for real-time events.
+3. Express routes delegate to controllers that read/write via Prisma to MySQL.
+4. Socket.io persists each chat message to the database before broadcasting to the target room.
+5. On payment success, the backend dispatches a confirmation email through Nodemailer.
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js ≥ 20, npm ≥ 9
+- MySQL 8.0 **or** Docker + Docker Compose (recommended for local dev)
+
+---
+
+### Option A — Docker Compose *(recommended)*
+
+```bash
+# 1. Clone
+git clone https://github.com/<your-username>/TechStore.vn.git
+cd TechStore.vn
+
+# 2. Spin up everything (MySQL + Adminer + Backend + Frontend)
+docker compose up --build
+```
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Backend API | http://localhost:5000 |
+| Adminer (DB UI) | http://localhost:8080 |
+
+> The `backend` container runs `prisma db push` automatically on startup to sync the schema to the database.
+
+---
+
+### Option B — Manual setup *(two terminals)*
+
+#### Backend
+
+```bash
+cd backend
+
+# 1. Copy env template and fill in your values
+cp .env.example .env
+
+# 2. Install dependencies
+npm install
+
+# 3. Push Prisma schema (creates tables)
+npx prisma db push
+
+# 4. (Optional) Load demo data
+npm run seed:demo
+
+# 5. Start dev server  →  http://localhost:5000
+npm run dev
+```
+
+#### Frontend
+
+```bash
+cd frontend
+
+# 1. Copy env template
+cp .env.example .env.local
+
+# 2. Install dependencies
+npm install
+
+# 3. Start dev server  →  http://localhost:3000
+npm run dev
+```
+
+#### Production build
+
+```bash
+# Backend: prisma generate + tsc
+cd backend && npm run build
+
+# Frontend: next build
+cd frontend && npm run build
+```
+
+---
+
+## 📋 Environment Variables
+
+### Backend — `backend/.env`
+
+| Variable | Description |
+|---|---|
+| `PORT` | Server port (default: `5000`) |
+| `NODE_ENV` | `development` or `production` |
+| `DATABASE_URL` | MySQL connection string, e.g. `mysql://user:pass@host:3306/techstore` |
+| `JWT_SECRET` | Long random string used to sign JWT tokens |
+| `JWT_EXPIRES_IN` | Token lifetime, e.g. `30d` |
+| `EMAIL_HOST` | SMTP host, e.g. `smtp.gmail.com` |
+| `EMAIL_PORT` | SMTP port — use `465` (SSL) on Render to avoid blocked ports |
+| `EMAIL_USER` | Gmail address for sending order-confirmation emails |
+| `EMAIL_PASS` | Gmail App Password (not your regular Gmail password) |
+| `FRONTEND_URL` | Deployed frontend origin — used for CORS and payment redirects |
+| `ANTHROPIC_API_KEY` | Anthropic API key for TechBot — https://console.anthropic.com |
+| `RENDER_URL` | Your Render backend URL — used by the self-ping keep-alive |
+| `FACEBOOK_APP_ID` | Facebook App ID for OAuth |
+| `FACEBOOK_APP_SECRET` | Facebook App Secret for OAuth |
+| `FACEBOOK_CALLBACK_URL` | OAuth callback, e.g. `http://localhost:5000/api/auth/facebook/callback` |
+
+### Frontend — `frontend/.env.local`
+
+| Variable | Description |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Backend REST API base URL, e.g. `http://localhost:5000` |
+| `NEXT_PUBLIC_SOCKET_URL` | Socket.io server URL (usually same as API URL) |
+| `NEXT_PUBLIC_CLIENT_URL` | Frontend base URL — used for SEO sitemap generation |
+
+---
+
+## 🧪 Testing
+
+There are no automated test files (`*.test.ts` / `*.spec.ts`) in this repository at the current stage.
+Manual verification uses the seed scripts and a dedicated email test helper:
+
+```bash
+cd backend
+
+# Load demo products, users, and orders for manual end-to-end testing
+npm run seed:demo
+
+# Verify SMTP email configuration
+npm run test-email
+```
+
+---
+
+## 📂 Directory Structure
 
 ```
-TechStore/
-├── backend/                   # REST API & Socket.io Server
+TechStore.vn/
+├── frontend/                      # Next.js 16 app (TypeScript)
 │   ├── src/
-│   │   ├── controllers/       # Logic nghiệp vụ (Auth, Product, Order, Admin, Chat)
-│   │   ├── middleware/        # JWT Auth và phân quyền Admin
-│   │   ├── routes/            # Routes API
-│   │   ├── services/          # Mail, Socket, Prisma singleton
-│   │   └── index.ts           # Server Entrypoint
+│   │   ├── app/
+│   │   │   ├── page.tsx           # Homepage (SSG wrapper)
+│   │   │   ├── HomeClient.tsx     # Homepage interactive client component
+│   │   │   ├── shop/              # Product listing with filters
+│   │   │   ├── san-pham/[slug]/   # Product detail page (SSR)
+│   │   │   ├── cart/              # Shopping cart
+│   │   │   ├── checkout/          # Checkout + MoMo/VNPay mock pages
+│   │   │   ├── account/           # Login, register, user dashboard
+│   │   │   ├── admin/             # Admin dashboard (single-page)
+│   │   │   ├── tra-cuu-don-hang/  # Public order tracking
+│   │   │   └── reset-password/    # Password reset
+│   │   ├── components/
+│   │   │   ├── Header.tsx         # Nav bar — cart badge, search
+│   │   │   ├── Footer.tsx
+│   │   │   ├── ChatWidget.tsx     # Floating chat bubble (AI + live)
+│   │   │   ├── ProductCard.tsx    # Product grid card
+│   │   │   └── RevenueChart.tsx   # Recharts wrapper (admin)
+│   │   └── utils/image.ts         # Product image URL validation
+│   ├── Dockerfile
+│   └── package.json
+│
+├── backend/                       # Express.js API (TypeScript)
+│   ├── src/
+│   │   ├── index.ts               # Entry point — routes registration
+│   │   ├── controllers/           # 12 controllers
+│   │   ├── routes/                # 12 Express route files
+│   │   ├── middleware/            # JWT auth middleware
+│   │   └── services/
+│   │       ├── socket.service.ts  # Socket.io rooms & message handling
+│   │       ├── mail.service.ts    # Nodemailer email dispatch
+│   │       ├── momo.service.ts    # MoMo payment integration
+│   │       ├── vnpay.service.ts   # VNPay payment integration
+│   │       └── prisma.service.ts  # Singleton Prisma client
 │   ├── prisma/
-│   │   ├── schema.prisma      # DB Schema (TiDB Cloud / MySQL compatible)
-│   │   └── seed.ts            # Script Seed 75+ sản phẩm mẫu
-│   ├── Dockerfile             # Multi-stage production Dockerfile
+│   │   ├── schema.prisma          # 13 models (User, Product, Order …)
+│   │   ├── seed.ts
+│   │   └── seed-demo.ts
+│   ├── Dockerfile
 │   └── package.json
 │
-├── frontend/                  # Next.js App Client
-│   ├── src/
-│   │   ├── app/               # Pages (Home, Shop, Product, Cart, Checkout, Account, Admin, Reset-password)
-│   │   ├── components/        # Components (Header, Footer, ProductCard, ChatWidget)
-│   │   └── lib/               # Cấu hình API, Socket
-│   ├── Dockerfile             # Multi-stage Next.js Dockerfile
-│   └── package.json
-│
-├── docker-compose.yml         # File compose chạy local (4 services)
-├── docs/                      # Tài liệu dự án và kịch bản demo
-├── UIUX/                      # Mẫu giao diện ElectroStore gốc để tham khảo UI
+├── docs/screenshots/              # ← Drop your demo screenshots here
+├── docker-compose.yml             # MySQL + Adminer + Backend + Frontend
 └── README.md
 ```
 
 ---
 
-## 💻 Hướng dẫn chạy thử nghiệm cục bộ (Development)
+## 🌐 Deployment
 
-### Cách 1: Khởi chạy Nhanh bằng Docker Compose (Khuyến nghị)
-Bạn chỉ cần cài đặt Docker Desktop và chạy lệnh sau tại thư mục gốc:
-```bash
-docker-compose up --build -d
-```
-Lệnh này sẽ tự động khởi chạy và liên kết 4 dịch vụ:
-1. **techstore_mysql (MySQL 8.0):** Cổng `3306`
-2. **techstore_adminer (Quản trị DB):** Cổng `8080` (Truy cập: http://localhost:8080 để xem DB)
-3. **techstore_backend (API & Socket.io):** Cổng `5000`
-4. **techstore_frontend (Next.js Client):** Cổng `3000` (Truy cập: http://localhost:3000)
+| Component | Platform | URL / Notes |
+|---|---|---|
+| Frontend | [Vercel](https://vercel.com) | **[https://frontend-ruby-phi-14.vercel.app](https://frontend-ruby-phi-14.vercel.app/)** — Set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SOCKET_URL` in Vercel environment settings |
+| Backend | [Render](https://render.com) | Free tier — sleeps after inactivity; a self-ping runs every 14 min in production to reduce cold-start delays |
+| Database | TiDB Cloud / MySQL 8.0 host | Set `DATABASE_URL` in Render environment settings |
 
-*Lưu ý: Sau khi container chạy thành công, bạn cần đổ dữ liệu mẫu bằng cách chạy lệnh sau:*
-```bash
-docker exec -it techstore_backend npx prisma db seed
-```
+> **⚠️ Cold-start notice:** The backend on Render's free tier may take up to 60 s to respond after a period of inactivity. If the live demo loads slowly on first visit, wait ~60 s and refresh.
 
 ---
 
-### Cách 2: Khởi chạy Thủ công Từng phần
-Nếu không dùng Docker Compose, bạn có thể chạy thủ công:
+## 👤 Author
 
-#### Bước 1: Khởi động Database
-Khởi chạy container MySQL cục bộ hoặc kết nối TiDB Cloud.
+**Phi Đặng Hải**
+Full-stack Developer — Individual graduation project
 
-#### Bước 2: Setup Backend & Nạp Dữ liệu mẫu (Seed Data)
-1. Tạo tệp `.env` trong thư mục `backend/` dựa theo [backend/.env.example](file:///d:/TechStore.vn/backend/.env.example):
-   ```env
-   PORT=5000
-   DATABASE_URL="mysql://root:root@localhost:3306/techstore"
-   JWT_SECRET="techstore_jwt_secret_key_for_development"
-   JWT_EXPIRES_IN="30d"
-   EMAIL_HOST="smtp.gmail.com"
-   EMAIL_PORT=587
-   EMAIL_USER="email-cua-ban@gmail.com"
-   EMAIL_PASS="mat-khau-ung-dung"
-   FRONTEND_URL="http://localhost:3000"
-   ```
-2. Cài đặt dependencies và sinh Prisma client:
-   ```bash
-   cd backend
-   npm install
-   npx prisma generate
-   npx prisma db push
-   ```
-3. Đổ dữ liệu mẫu (Seed Data) chứa tài khoản admin/customer mẫu và 75+ sản phẩm thực tế:
-   ```bash
-   npm run seed
-   ```
-4. Khởi chạy Backend Server:
-   ```bash
-   npm run dev
-   ```
-   *Server backend sẽ chạy tại: http://localhost:5000*
-
-#### Bước 3: Setup Frontend Next.js
-1. Di chuyển vào thư mục `frontend/`.
-2. Tạo tệp `.env.local` ở thư mục `frontend/` để kết nối API backend:
-   ```env
-   NEXT_PUBLIC_API_URL="http://localhost:5000"
-   NEXT_PUBLIC_CLIENT_URL="http://localhost:3000"
-   NEXT_PUBLIC_SOCKET_URL="http://localhost:5000"
-   ```
-3. Cài đặt dependencies và khởi động:
-   ```bash
-   npm install
-   npm run dev
-   ```
-   *Frontend sẽ chạy tại: http://localhost:3000*
+- GitHub: [@phidanghai](https://github.com/phidanghai)
 
 ---
 
-## ☁️ Hướng dẫn Deploy lên Internet (Production)
+## 📄 License
 
-### 1. Database: TiDB Cloud
-- Đăng ký tại [TiDB Cloud](https://tidbcloud.com/) và tạo Serverless Cluster (free tier).
-- Lấy connection string dạng: `mysql://user:pass@host:4000/techstore?ssl={"rejectUnauthorized":true}`
-- Chạy migrate: `npx prisma db push` và seed: `npx prisma db seed`
-
-### 2. Deploy Backend lên Render
-1. Đăng ký tại [Render.com](https://render.com/).
-2. **New Web Service** → Connect GitHub repo → Root Directory: `backend`
-3. Build Command: `npm install && npx prisma generate && npm run build`
-4. Start Command: `node dist/index.js`
-5. Thiết lập các Environment Variables:
-   - `DATABASE_URL`: TiDB Cloud connection string
-   - `PORT`: `5000`
-   - `JWT_SECRET`: Khóa bí mật JWT
-   - `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`: SMTP Gmail
-   - `FRONTEND_URL`: `https://frontend-ruby-phi-14.vercel.app`
-   - `RENDER_URL`: `https://techstore-backend-l1zs.onrender.com`
-
-### 3. Deploy Frontend lên Vercel
-1. Đăng ký tại [Vercel](https://vercel.com/).
-2. **Add New Project** → Connect GitHub → Root Directory: `frontend`
-3. Environment Variables:
-   - `NEXT_PUBLIC_API_URL`: `https://techstore-backend-l1zs.onrender.com`
-   - `NEXT_PUBLIC_SOCKET_URL`: `https://techstore-backend-l1zs.onrender.com`
-   - `NEXT_PUBLIC_CLIENT_URL`: `https://frontend-ruby-phi-14.vercel.app`
-4. Click **Deploy**.
-
----
-
-## 🔑 Tài khoản đăng nhập kiểm thử
-
-| Vai trò | Email | Mật khẩu | Hạng |
-|---------|-------|---------|------|
-| Admin | admin@techstore.vn | Admin@123 | - |
-| Bạch Kim | platinum@test.vn | Test@123 | Platinum |
-| Vàng | gold@test.vn | Test@123 | Gold |
-| Bạc | silver@test.vn | Test@123 | Silver |
+MIT © 2026 [Phi Đặng Hải](https://github.com/phidanghai)
