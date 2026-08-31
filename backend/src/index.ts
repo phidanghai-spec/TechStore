@@ -9,6 +9,12 @@ import prisma from './services/prisma.service';
 // Load environment variables
 dotenv.config();
 
+// Kiểm tra các biến môi trường bắt buộc
+if (!process.env.JWT_SECRET) {
+  console.error('❌ [CONFIG ERROR] Thiếu biến môi trường JWT_SECRET. Vui lòng cấu hình JWT_SECRET trong file .env hoặc trên Render Dashboard trước khi khởi động server.');
+  process.exit(1);
+}
+
 // Global process error safety handlers to prevent process crashes on unhandled errors
 process.on('unhandledRejection', (reason) => {
   console.error('⚠️ [UNHANDLED REJECTION]', reason);
@@ -30,7 +36,13 @@ const allowedOrigins = [
 // Middlewares
 app.use(compression());
 app.use(cors({
-  origin: true,
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true
 }));
 app.use(express.json());

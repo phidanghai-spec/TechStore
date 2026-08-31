@@ -20,7 +20,7 @@ export const verifyToken = async (req: AuthenticatedRequest, res: Response, next
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'techstore_jwt_secret_key_for_development') as {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as {
       id: string;
       email: string;
       role: 'ADMIN' | 'CUSTOMER';
@@ -57,7 +57,7 @@ export const verifyTokenOptional = async (req: AuthenticatedRequest, res: Respon
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'techstore_jwt_secret_key_for_development') as {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as {
       id: string;
       email: string;
       role: 'ADMIN' | 'CUSTOMER';

@@ -44,6 +44,7 @@ ehthumbs.db
 Desktop.ini
 
 # IDE & editors
+.vs/
 .vscode/
 !.vscode/extensions.json
 !.vscode/settings.json.example

@@ -5,7 +5,7 @@ import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'techstore_jwt_secret_key_for_development';
+const JWT_SECRET = process.env.JWT_SECRET as string;
 const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN || '30d') as any;
 
 export class AuthController {
