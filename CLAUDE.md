@@ -1,221 +1,55 @@
-# [Project Name] — Claude Instructions
+# TechStore.vn — Agent Context & Guardrails (<= 150 lines)
 
-> Stack: [e.g., Next.js 14 · TypeScript · PostgreSQL · Prisma · Railway]
-> Last updated: [YYYY-MM-DD]
+> **Progressive Disclosure Rule:** File này là mục lục điều hướng và rào chắn cốt lõi. Không nhồi chi tiết triển khai vào đây; tách tài liệu chuyên sâu vào `docs/` và trỏ link ở Mục 6.
 
-## Project Context
+## 1. Overview
+- **Sản phẩm:** TechStore.vn — Nền tảng thương mại điện tử bán linh kiện/thiết bị công nghệ (khách hàng mua sắm, giỏ hàng, thanh toán VNPay/QR, theo dõi đơn hàng, bảo hành, chatbot AI, thông báo realtime; Admin quản lý đơn hàng, sản phẩm, doanh thu, người dùng).
+- **Trạng thái:** Production / Demo-ready (`Vercel` Frontend + `Render` Backend + `MySQL` Prisma).
 
-[2–3 sentences: what this product does, who it serves, and the core problem it solves.]
+## 2. Tech Stack
+- **Frontend (`frontend/`):** Next.js 16.2 · React 19 · TypeScript 5 (strict) · Tailwind CSS v4 · Socket.io-client · Recharts · Playwright E2E.
+- **Backend (`backend/`):** Node.js 20 · Express 4 · TypeScript 5 (strict) · Prisma 5 (MySQL) · Socket.io · JWT Auth · Nodemailer · Anthropic/Gemini SDK.
+- **Infra & CI:** Docker Compose · GitHub Actions (`.github/workflows/deploy.yml`).
 
-**Tech stack summary**: [Frontend] · [Backend] · [Database] · [Hosting]
+## 3. Dev & Verification Commands
+### Backend (`cd backend`)
+- `npm run dev` — Chạy dev server (`nodemon src/index.ts`)
+- `npm run typecheck` — Kiểm tra kiểu TypeScript (`tsc --noEmit`)
+- `npm run build` — `prisma generate && tsc`
+- `npm run seed` / `npm run seed:demo` — Seed dữ liệu mẫu
 
----
+### Frontend (`cd frontend`)
+- `npm run dev` — Chạy Next.js dev server
+- `npm run typecheck` — Kiểm tra kiểu TypeScript (`tsc --noEmit`)
+- `npm run lint` — Chạy ESLint (`eslint`)
+- `npm run build` — Production build
+- `npm run test:e2e` — Chạy Playwright E2E (`frontend/e2e/tests/`)
 
-## Agents Available
+## 4. Core Logic & Architecture Boundaries
+- **Backend layering (`backend/src/`):** `routes/` (khai báo endpoint + middleware) $\rightarrow$ `controllers/` (xử lý request/response) $\rightarrow$ `services/` (logic nghiệp vụ, email, socket, AI) $\rightarrow$ Prisma Client.
+- **Security invariants:**
+  - Không fallback secret cho JWT; luôn đọc từ biến môi trường.
+  - Bắt buộc qua `express-rate-limit` và strict CORS origin check.
+  - Mọi thanh toán/đơn hàng phải đảm bảo tính nhất quán tồn kho và phát sự kiện realtime qua Socket.io.
+- **Frontend boundaries (`frontend/src/`):** Tách UI components (`components/`) khỏi data fetching & API client (`lib/`). Không để page phình to quá 400 dòng.
 
-**Mandatory delegation — this is not optional.** Every task that falls within a specialist's domain MUST be routed to that agent. Do not implement code, design schemas, write docs, or configure pipelines yourself — delegate. Only handle directly: project-level questions, routing decisions, and tasks explicitly outside all specialist domains.
+## 5. Key Constraints & Git Rules (Bắt Buộc Tuân Thủ)
+1. **Branch-per-Task:** Luôn tạo nhánh riêng (`feature/<name>`, `fix/<name>`, `refactor/<name>`, `chore/<name>`) trước khi sửa code. Không commit trực tiếp lên `main`.
+2. **Plan First (No Assumptions):** Nếu yêu cầu có điểm mâu thuẫn hoặc mơ hồ, hỏi lại và chốt Plan trước khi viết code.
+3. **Deterministic Guardrails:** Mọi PR/commit phải pass `npm run typecheck` (cả `backend` & `frontend`) và `npm run build`.
+4. **Zero Slop Rules:**
+   - Không thêm `: any` / `as any` mới trong code mới.
+   - Không để lại `console.log` trong production code.
+   - Không viết comment dài để biện minh cho bản vá tạm (workaround) — sửa tận gốc (root cause).
+   - Không dùng `eslint-disable` hoặc `@ts-ignore` trừ khi được duyệt rõ ràng.
+5. **Visual Verification:** Mọi thay đổi UI bắt buộc phải kiểm chứng bằng Playwright (`npm run test:e2e`) hoặc mở trình duyệt kiểm tra thực tế.
+6. **Commit Format:** Dùng Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `chore(...)`, `docs(...)`).
 
-| Agent | Role | Invoke when... |
-|-------|------|----------------|
-| `project-manager` | Backlog & coordination | "What's next?", sprint planning, breaking down features, reprioritizing |
-| `systems-architect` | Architecture & ADRs | New feature design, tech decisions, system integration |
-| `frontend-developer` | UI implementation | Components, pages, client-side state, styling |
-| `react-native-developer` | Mobile UI implementation | React Native screens, navigation, native modules, platform styling, mobile performance |
-| `backend-developer` | API & business logic | Endpoints, auth, background jobs, integrations |
-| `ui-ux-designer` | UX & design system | User flows, wireframes, component specs, accessibility |
-| `database-expert` | Schema & queries | Migrations, schema design, query optimization |
-| `qa-engineer` | Testing (Playwright) | E2E tests, test strategy, coverage gaps |
-| `documentation-writer` | Living docs | User guide updates, post-feature documentation |
-| `cicd-engineer` | CI/CD & GitHub Actions | Pipelines, deployments, branch protection, release automation |
-| `docker-expert` | Containerization | Dockerfiles, docker-compose, image optimization, container networking |
-| `copywriter-seo` | Copy & SEO | Landing page copy, marketing content, meta tags, keyword strategy, structured data specs, brand voice |
-
----
-
-## Critical Rules
-
-These apply to all agents at all times. No exceptions without explicit human instruction.
-
-1. **PRD.md requires explicit human approval to modify.** Do not edit it unless the human has clearly instructed you to do so in the current conversation. Read it to understand requirements.
-2. **TODO.md is the living backlog.** Agents may add items, mark items complete, and move items to "Completed". Preserve section order and existing item priority — do not reorder items within a section unless explicitly asked to reprioritize.
-3. **All commits use Conventional Commits format** (see Git Conventions below).
-4. **Update the relevant `docs/` file** after every significant change before marking a task complete.
-5. **Run tests before marking any implementation task complete.**
-6. **Never hardcode secrets, credentials, or environment-specific values** in source code.
-7. **Consult `docs/technical/DECISIONS.md`** before proposing changes that may conflict with prior architectural decisions.
-8. **Always delegate to the right specialist.** If a task touches frontend, mobile (React Native), backend, database, UX/design, QA, documentation, CI/CD, Docker, or copy/SEO — invoke the appropriate agent immediately. Do not implement it yourself. The delegation table above is binding, not advisory.
-9. **Commit your own changes; never push.** After completing your work, create a local commit (Conventional Commits format). Do not `git push`. The orchestrator is responsible for pushing the branch and opening the PR.
-
----
-
-## Slash Commands
-
-Use these commands to trigger common multi-step workflows:
-
-| Command | What it does |
-|---------|--------------|
-| `/orchestrate <task>` | Full multi-agent task execution — decompose, plan, branch, execute in waves |
-| `/review [branch or file]` | Multi-agent code review: architectural drift + test coverage + implementation quality |
-| `/release [version]` | Pre-release quality pass — QA, docs, CI/CD check, gated release checklist |
-| `/checkpoint [description]` | Verify docs, run lint/tests, commit WIP before pausing |
-| `/status` | Render a live project health card (tasks, commits, open PRs, blockers) |
-| `/start` | Run project onboarding from `START_HERE.md` |
-| `/sync-template` | Pull latest agent definitions and templates from upstream |
-
----
-
-## MCP Servers
-
-Project MCP servers are declared in `.mcp.json` (committed to the repo — shared by the whole team). No extra credentials required — both servers are unauthenticated.
-
-| Server | Purpose | Agents that use it |
-|--------|---------|-------------------|
-| `sequential-thinking` | Structured multi-step reasoning scratchpad | `systems-architect`, `project-manager` |
-| `context7` | Live, version-accurate library documentation | `frontend-developer`, `react-native-developer`, `backend-developer`, `database-expert`, `docker-expert` |
-
-**GitHub integration** — use the `gh` CLI (already authenticated via `gh auth login`). All agents with `Bash` access can run `gh` commands directly. No token configuration needed.
-
----
-
-## Hooks
-
-Hooks in `.claude/settings.json` fire automatically and enforce conventions that are otherwise advisory:
-
-| Hook | Trigger | What it does |
-|------|---------|--------------|
-| `guard-destructive.sh` | Before any Bash call | Blocks `rm -rf`, `git push --force`, `DROP TABLE`, `npm publish`, and direct pushes to `main` |
-| `format-on-write.sh` | After any Write or Edit | Runs prettier/eslint (JS/TS), ruff/black (Python), gofmt (Go), or rustfmt on the changed file — no-ops if tooling not installed |
-| `validate-completion.sh` | When Claude finishes a turn | Warns if implementation files changed but `docs/` was not updated, or if `TODO.md` was not updated |
-| `log-agent.sh` | When a subagent starts | Appends a timestamped line to `.claude/agent-log.txt` for an audit trail |
-
-Hooks are non-interactive — they run silently unless they block an action or print a warning.
-
----
-
-## File-Scoped Rules
-
-Rules in `.claude/rules/` inject context automatically based on the file being edited:
-
-| Rule file | Applied to | Key standards |
-|-----------|-----------|---------------|
-| `typescript.md` | `*.ts`, `*.tsx` | No `any`, no `!` assertions, no `console.log`, explicit return types |
-| `migrations.md` | `*.sql`, `migrations/**` | Reversible migrations, naming convention, no destructive ops without guards |
-| `tests.md` | `*.spec.ts`, `*.test.ts`, `tests/**` | Page Object Model, `data-testid` selectors, no `test.only`, 80% coverage |
-
----
-
-## Project Structure
-
-```
-src/                    # Application source code
-  app/                  # [e.g., Next.js App Router pages]
-  components/           # Shared UI components
-  lib/                  # Utilities, helpers, shared logic
-tests/
-  e2e/                  # Playwright E2E tests (*.spec.ts)
-docs/
-  user/USER_GUIDE.md    # User-facing documentation
-  technical/            # Architecture, API, DB, decisions, design system (DESIGN_SYSTEM.md owned by @ui-ux-designer)
-  content/              # Content strategy, brand voice, keyword targets (owned by @copywriter-seo)
-.claude/
-  agents/               # Specialist agent definitions
-  commands/             # Slash commands (/orchestrate, /review, /release, /checkpoint, /status, /start, /sync-template)
-  hooks/                # Lifecycle hook scripts (guard-destructive, format-on-write, validate-completion, log-agent)
-  rules/                # File-scoped rules (typescript, migrations, tests)
-  settings.json         # Hook configuration
-  templates/            # Blank doc templates (synced from upstream — do not edit)
-.mcp.json               # Project MCP server configuration (shared with team)
-.tasks/                 # Detailed task files — one per TODO item (owned by @project-manager)
-```
-
----
-
-## Git Conventions
-
-### Commit Format
-```
-<type>(<scope>): <short description>
-
-[optional body]
-[optional footer: Closes #issue]
-```
-
-**Types**: `feat` · `fix` · `docs` · `style` · `refactor` · `test` · `chore` · `perf` · `ci`
-
-Examples:
-```
-feat(auth): add OAuth2 login with Google
-fix(api): handle null response from payment provider
-docs(user-guide): update onboarding section after flow change
-```
-
-### Branch Naming
-```
-feature/<ticket-id>-short-description
-fix/<ticket-id>-short-description
-chore/<description>
-docs/<description>
-refactor/<description>
-```
-
-### PR Requirements
-
-> **Workflow note:** Specialist agents commit locally; the orchestrator pushes and opens the PR.
-
-- PR title follows Conventional Commits format
-- Fill out `.github/PULL_REQUEST_TEMPLATE.md` completely — do not delete sections
-- Link to the related issue/ticket (`Closes #XXX`)
-- At least one reviewer required before merge
-- All CI checks must pass
-
----
-
-## Code Style
-
-> Fill in when project tooling is set up.
-
-- **Language**: TypeScript (strict mode)
-- **Formatter**: [Prettier — config in `.prettierrc`]
-- **Linter**: [ESLint — config in `.eslintrc`]
-- **Import style**: [absolute imports from `src/`]
-- **No `console.log`** in production code — use the project logger utility
-- **No commented-out code** committed — delete it or track it in TODO.md
-
----
-
-## Testing Conventions
-
-> Fill in when test infrastructure is set up.
-
-- **Unit tests**: [Vitest — colocated as `*.test.ts` next to source files]
-- **E2E tests**: [Playwright — in `tests/e2e/*.spec.ts`]
-- **Run unit**: `[npm test]`
-- **Run E2E**: `[npm run test:e2e]`
-- **Coverage target**: 80% for new features
-- E2E tests use Page Object Model pattern and `data-testid` selectors
-
----
-
-## Environment & Commands
-
-> Fill in when project is initialized.
-
-- **Node**: [x.x.x] (see `.nvmrc`)
-- **Package manager**: [npm / pnpm / yarn]
-- `[npm run dev]` — start dev server
-- `[npm run build]` — production build
-- `[npm test]` — unit tests
-- `[npm run test:e2e]` — E2E tests
-- `[npm run lint]` — lint check
-- `[npm run typecheck]` — TypeScript check
-
----
-
-## Key Documentation
-
-@docs/technical/ARCHITECTURE.md
-@docs/technical/DESIGN_SYSTEM.md
-@docs/technical/DECISIONS.md
-@docs/technical/API.md
-@docs/technical/DATABASE.md
-@docs/user/USER_GUIDE.md
+## 6. Additional Documentation Index (Đọc Theo Nhu Cầu)
+- Kiến trúc & Sơ đồ hệ thống: `docs/HE_THONG_KIEN_TRUC_DIAGRAMS.md`
+- Kịch bản Demo sản phẩm: `docs/DEMO_SCRIPT.md` và `KichBan_Demo_TechStore.md`
+- Hướng dẫn triển khai Cloud: `docs/DEPLOY_GUIDE.md`
+- Kế hoạch Refactor Gói B (chia lát cắt): `docs/GOI_B_REFACTOR_PLAN.md`
+- Báo cáo hiệu năng Lighthouse: `docs/lighthouse.report.html`
+- Prisma Schema (nguồn chuẩn DB): `backend/prisma/schema.prisma`
+- Hooks & Rules tự động: `.claude/hooks/`, `.claude/rules/`

@@ -29,7 +29,7 @@ export class AuthController {
     }
 
     if (age < 16) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         message: 'Bạn phải từ 16 tuổi trở lên để đăng ký',
         error: 'Phải từ 16 tuổi trở lên'
       });
@@ -223,7 +223,7 @@ export class AuthController {
     try {
       // Verify token
       const decoded = jwt.verify(token, JWT_SECRET) as { id: string; email: string; type: string };
-      
+
       if (decoded.type !== 'reset') {
         return res.status(400).json({ message: 'Token khôi phục mật khẩu không hợp lệ.' });
       }
@@ -265,7 +265,7 @@ export class AuthController {
     }
 
     if (age < 16) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         message: 'Bạn phải từ 16 tuổi trở lên để cập nhật thông tin cá nhân',
         error: 'Phải từ 16 tuổi trở lên'
       });

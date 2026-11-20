@@ -353,9 +353,18 @@ erDiagram
     > **[HÌNH 3.8: Dữ liệu cấu trúc JSON-LD Schema và kết quả đo Google Lighthouse/PageSpeed]**  
     > *(Chụp lại kết quả kiểm tra SEO đạt 100 điểm trên Google PageSpeed Insights dán vào đây)*
 
+### 3.5 Kiểm thử tự động (Automated Testing với Playwright) & Kiến trúc Hệ thống
+*   **Kiểm thử tự động End-to-End (E2E Testing):** Hệ thống được trang bị bộ kiểm thử tự động toàn diện theo mô hình **Page Object Model (POM)** sử dụng framework **Playwright**:
+    - **TC01 & TC02:** Tự động kiểm thử giao diện Trang chủ, thẻ Meta SEO, và thuật toán tìm kiếm Tiếng Việt không dấu.
+    - **TC03:** Kiểm thử tự động mô-đun Tra cứu Bảo hành điện tử công khai (E-Warranty Lookup) bằng số điện thoại.
+    - **TC04 & TC05:** Kiểm thử luồng Giỏ hàng & Thanh toán (Checkout Flow), tự động tính toán tổng tiền VND và áp dụng chiết khấu hội viên.
+    - **TC06:** Kiểm thử tương tác Trợ lý AI Bán hàng (TechBot Widget), đóng mở cửa sổ chat và gửi câu hỏi gợi ý.
+*   **Tích hợp CI/CD Pipeline:** Bộ kiểm thử và tiến trình build được tự động kích hoạt mỗi khi có mã nguồn mới đẩy lên GitHub thông qua GitHub Actions (`.github/workflows/deploy.yml`), đảm bảo hệ thống không bao giờ bị gián đoạn hay phát sinh lỗi hồi quy (Regression Bugs).
+*   **Sơ đồ Kiến trúc & Luồng Nghiệp vụ:** Toàn bộ sơ đồ kiến trúc chi tiết (Cloud-Native Topology, RAG AI Ingestion Workflow, và Order Status & E-Warranty Automation Lifecycle) được đính kèm trực quan trong tài liệu [`docs/HE_THONG_KIEN_TRUC_DIAGRAMS.md`](file:///d:/TechStore.vn/docs/HE_THONG_KIEN_TRUC_DIAGRAMS.md).
+
 ---
 
-## CHƯƠNG 4: ĐẠN GIÁ, KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
+## CHƯƠNG 4: ĐÁNH GIÁ, KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
 ### 4.1 Kết quả đạt được
 *   Hệ thống TechStore.vn được xây dựng hoàn chỉnh, chạy ổn định cả ở môi trường cục bộ (qua Docker Compose) lẫn môi trường internet thực tế (triển khai trên Vercel, Render và TiDB Cloud).

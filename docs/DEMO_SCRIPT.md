@@ -8,7 +8,7 @@
   3. **Tab 3:** Gmail để show email xác nhận
 - Ping backend trước 15 phút để tránh cold start:
   ```
-  curl https://techstore-backend-ftzs.onrender.com/api/health
+  curl https://techstore-backend-l1zs.onrender.com/api/health
   ```
 
 ---

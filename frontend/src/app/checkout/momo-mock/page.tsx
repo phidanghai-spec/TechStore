@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -56,7 +56,7 @@ function MomoMockContent() {
   return (
     <div style={{ backgroundColor: '#1a1a1a', minHeight: '100vh', color: '#fff', padding: '40px 20px', fontFamily: 'Arial, sans-serif' }}>
       <div style={{ maxWidth: '480px', margin: '0 auto', background: '#262626', borderRadius: '16px', border: '1px solid #a50064', overflow: 'hidden', boxShadow: '0 10px 30px rgba(165, 0, 100, 0.3)' }}>
-        
+
         {/* Header */}
         <div style={{ backgroundColor: '#a50064', padding: '20px', textAlign: 'center' }}>
           <h3 style={{ margin: 0, color: '#fff', fontWeight: 'bold', fontSize: '20px' }}>
