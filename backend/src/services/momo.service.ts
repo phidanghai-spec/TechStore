@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { logger } from '../utils/logger';
 
 /**
  * MoMo Payment Service — Tích hợp MoMo Sandbox/Production
@@ -72,7 +73,7 @@ export class MomoService {
       };
 
       // [DEBUG] Log request body gửi lên MoMo (ẩn secret key)
-      console.log('[MoMo] Sending payment request:', JSON.stringify({
+      logger.debug('[MoMo] Sending payment request:', {
         ...requestBody,
         partnerCode: MOMO_PARTNER_CODE,
         orderId: requestId,
@@ -81,7 +82,7 @@ export class MomoService {
         ipnUrl: requestBody.ipnUrl,
         requestType: requestBody.requestType,
         signature: requestBody.signature ? '***HMAC***' : 'MISSING',
-      }, null, 2));
+      });
 
       const response = await fetch(MOMO_ENDPOINT, {
         method: 'POST',
@@ -95,13 +96,13 @@ export class MomoService {
       const data = await response.json() as any;
 
       // [DEBUG] Log full response từ MoMo
-      console.log('[MoMo] Response from MoMo API:', JSON.stringify({
+      logger.debug('[MoMo] Response from MoMo API:', {
         httpStatus: response.status,
         resultCode: data.resultCode,
         message: data.message,
         payUrl: data.payUrl ? '***URL***' : undefined,
         qrCodeUrl: data.qrCodeUrl ? '***URL***' : undefined,
-      }, null, 2));
+      });
 
       if (data.resultCode === 0) {
         return {
@@ -161,7 +162,7 @@ export class MomoService {
 
       const isMatch = signature === expectedSignature;
       // [DEBUG] Log kết quả verify IPN signature
-      console.log('[MoMo IPN] Signature verification:', {
+      logger.debug('[MoMo IPN] Signature verification:', {
         resultCode,
         transId,
         signatureMatch: isMatch,

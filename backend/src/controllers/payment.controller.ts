@@ -5,6 +5,7 @@ import { VnpayService } from '../services/vnpay.service';
 import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
 import { SocketService } from '../services/socket.service';
+import { logger } from '../utils/logger';
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
@@ -88,7 +89,7 @@ async function processMomoPaymentResult(realOrderId: string, resultCode: number)
           }).catch((err) => console.error('Payment notification error:', err));
         }
 
-        console.log(`MoMo: Order ${realOrderId} marked as PAID.`);
+        logger.info(`MoMo: Order ${realOrderId} marked as PAID.`);
       }
     }
   } else {
@@ -108,7 +109,7 @@ async function processMomoPaymentResult(realOrderId: string, resultCode: number)
           });
         }
       });
-      console.log(`MoMo: Order ${realOrderId} marked as FAILED, stock restored.`);
+      logger.info(`MoMo: Order ${realOrderId} marked as FAILED, stock restored.`);
     }
   }
 
@@ -177,7 +178,7 @@ async function processVnpayPaymentResult(orderId: string, responseCode: string, 
         }).catch((err) => console.error('Payment notification error:', err));
       }
 
-      console.log(`VNPAY: Đơn hàng #${order.id} cập nhật thành công (PAID).`);
+      logger.info(`VNPAY: Đơn hàng #${order.id} cập nhật thành công (PAID).`);
     }
   } else {
     // Giao dịch không thành công ➔ Cập nhật FAILED + Hoàn tồn kho nếu đơn còn PENDING
@@ -195,7 +196,7 @@ async function processVnpayPaymentResult(orderId: string, responseCode: string, 
           });
         }
       });
-      console.log(`VNPAY: Đơn hàng #${order.id} thanh toán thất bại (Mã: ${responseCode}), đã hoàn lại kho.`);
+      logger.info(`VNPAY: Đơn hàng #${order.id} thanh toán thất bại (Mã: ${responseCode}), đã hoàn lại kho.`);
     }
   }
 
@@ -227,7 +228,7 @@ export class PaymentController {
       if (process.env.MOMO_MODE === 'mock') {
         const baseUrl = getFrontendUrl(req);
         const mockPayUrl = `${baseUrl}/checkout/momo-mock?orderId=${orderId}&amount=${Math.round(amount)}&redirectUrl=${encodeURIComponent(redirectUrl)}`;
-        console.log(`[MoMo] MOMO_MODE=mock active. Returning mock URL: ${mockPayUrl}`);
+        logger.debug(`[MoMo] MOMO_MODE=mock active. Returning mock URL: ${mockPayUrl}`);
         return res.status(200).json({
           success: true,
           payUrl: mockPayUrl,
@@ -269,7 +270,7 @@ export class PaymentController {
    */
   public static async momoIpnCallback(req: Request, res: Response) {
     // [DEBUG] Log toàn bộ IPN payload nhận từ MoMo
-    console.log('[MoMo IPN] Received callback:', JSON.stringify({
+    logger.debug('[MoMo IPN] Received callback:', {
       resultCode: req.body.resultCode,
       message: req.body.message,
       orderId: req.body.orderId,
@@ -278,7 +279,7 @@ export class PaymentController {
       payType: req.body.payType,
       extraData: req.body.extraData ? req.body.extraData.substring(0, 30) + '...' : 'EMPTY',
       hasSignature: !!req.body.signature,
-    }, null, 2));
+    });
 
     const { resultCode, extraData } = req.body;
 
@@ -352,7 +353,7 @@ export class PaymentController {
       const targetRedirect = redirectUrl || `${allowedBase}/checkout/result`;
       const finalRedirectUrl = `${targetRedirect}?orderId=${orderId}&paymentMethod=MOMO&resultCode=${resultCode}&success=${resultCode === 0 ? 'true' : 'false'}`;
 
-      console.log(`[MoMo Mock Submit] Order #${orderId} -> Result: ${status} (${resultCode})`);
+      logger.debug(`[MoMo Mock Submit] Order #${orderId} -> Result: ${status} (${resultCode})`);
       return res.status(200).json({
         success: true,
         redirectUrl: finalRedirectUrl,
@@ -415,12 +416,12 @@ export class PaymentController {
         return res.status(404).json({ message: 'Không tìm thấy đơn hàng.' });
       }
 
-      // Check VNPAY Mock Mode
-      if (process.env.VNPAY_MODE === 'mock') {
+      // Check VNPAY Mock Mode (mặc định dùng mock sandbox có VietQR, chỉ gọi VNPay thật khi VNPAY_MODE === 'production')
+      if (process.env.VNPAY_MODE !== 'production') {
         const baseUrl = getFrontendUrl(req);
         const redirectUrl = `${baseUrl}/checkout/result`;
         const mockPayUrl = `${baseUrl}/checkout/vnpay-mock?orderId=${orderId}&amount=${Math.round(amount)}&redirectUrl=${encodeURIComponent(redirectUrl)}`;
-        console.log(`[VNPAY] VNPAY_MODE=mock active. Returning mock URL: ${mockPayUrl}`);
+        logger.debug(`[VNPAY] Chế độ Mock Sandbox (có VietQR) đang hoạt động: ${mockPayUrl}`);
         return res.status(200).json({
           success: true,
           payUrl: mockPayUrl,
@@ -541,7 +542,7 @@ export class PaymentController {
       const targetRedirect = redirectUrl || `${allowedBase}/checkout/result`;
       const finalRedirectUrl = `${targetRedirect}?orderId=${orderId}&paymentMethod=VNPAY&vnp_ResponseCode=${responseCode}&success=${responseCode === '00' ? 'true' : 'false'}`;
 
-      console.log(`[VNPAY Mock Submit] Order #${orderId} -> Result: ${status} (${responseCode})`);
+      logger.debug(`[VNPAY Mock Submit] Order #${orderId} -> Result: ${status} (${responseCode})`);
       return res.status(200).json({
         success: true,
         redirectUrl: finalRedirectUrl,

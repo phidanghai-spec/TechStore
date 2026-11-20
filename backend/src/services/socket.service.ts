@@ -1,6 +1,7 @@
 import { Server as SocketIOServer } from 'socket.io';
 import { Server as HTTPServer } from 'http';
 import prisma from './prisma.service';
+import { logger } from '../utils/logger';
 
 export class SocketService {
   private static io: SocketIOServer | null = null;
@@ -20,15 +21,15 @@ export class SocketService {
       }
     });
 
-    console.log('Socket.io initialized.');
+    logger.info('Socket.io initialized.');
 
     this.io.on('connection', (socket) => {
-      console.log(`Socket connected: ${socket.id}`);
+      logger.debug(`Socket connected: ${socket.id}`);
 
       // User joins their personal chat room
       socket.on('join_room', (roomId: string) => {
         socket.join(roomId);
-        console.log(`Socket ${socket.id} joined room: ${roomId}`);
+        logger.debug(`Socket ${socket.id} joined room: ${roomId}`);
       });
 
       // Handle message sending
@@ -193,7 +194,7 @@ export class SocketService {
       });
 
       socket.on('disconnect', () => {
-        console.log(`Socket disconnected: ${socket.id}`);
+        logger.debug(`Socket disconnected: ${socket.id}`);
       });
     });
 

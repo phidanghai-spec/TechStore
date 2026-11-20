@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import prisma from '../services/prisma.service';
+import { logger } from '../utils/logger';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy_key',
@@ -326,7 +327,7 @@ export class AiController {
     // 1. Thử dùng Google Gemini AI RAG nếu có GEMINI_API_KEY
     if (hasGeminiKey) {
       try {
-        console.log('Executing RAG Chat using Google Gemini AI...');
+        logger.info('Executing RAG Chat using Google Gemini AI...');
         const productContext = await getRelevantProducts(trimmedMsg);
         const result = await callGeminiAi(trimmedMsg, productContext, conversationHistory);
         return res.status(200).json({
@@ -342,7 +343,7 @@ export class AiController {
     // 2. Thử dùng Claude AI RAG nếu có ANTHROPIC_API_KEY
     if (hasClaudeKey) {
       try {
-        console.log('Executing RAG Chat using Anthropic Claude AI...');
+        logger.info('Executing RAG Chat using Anthropic Claude AI...');
         const productContext = await getRelevantProducts(trimmedMsg);
         const systemPromptWithContext = `${SYSTEM_PROMPT}
 
@@ -412,7 +413,7 @@ Hãy tư vấn dựa trên thông tin sản phẩm trên. Nếu khách hỏi v�
     }
 
     // 3. Fallback về Smart DB Answer khi không có Key hoặc cả 2 API đều lỗi
-    console.log('Using Smart DB Fallback Engine.');
+    logger.info('Using Smart DB Fallback Engine.');
     const fallback = await generateSmartFallbackAnswer(trimmedMsg);
     return res.status(200).json({
       reply: fallback.reply,

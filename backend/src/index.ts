@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import compression from 'compression';
 import { SocketService } from './services/socket.service';
 import prisma from './services/prisma.service';
+import { logger } from './utils/logger';
 
 // Load environment variables
 dotenv.config();
@@ -88,7 +89,7 @@ app.get('/health', (req, res) => {
             status: (p.status as any) === 'OUT_OF_STOCK' ? 'NORMAL' : p.status
           }
         });
-        console.log(`[Auto-Clean] Cleaned product name: ${p.name} -> ${cleanName}`);
+        logger.info(`[Auto-Clean] Cleaned product name: ${p.name} -> ${cleanName}`);
       }
     }
   } catch (err) {
@@ -138,16 +139,16 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 
 // Start Server
 server.listen(Number(PORT), '0.0.0.0', () => {
-  console.log(`Server is running on port ${PORT}`);
+  logger.info(`Server is running on port ${PORT}`);
 
   // ⚠️ Cảnh báo cấu hình email
   const emailUser = process.env.EMAIL_USER || process.env.SMTP_USER;
   const emailPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
   if (!emailUser || !emailPass) {
-    console.warn('⚠️  [EMAIL] EMAIL_USER/EMAIL_PASS chưa được cấu hình — email xác nhận đơn hàng sẽ KHÔNG gửi được.');
-    console.warn('⚠️  [EMAIL] Vào Render Dashboard > Environment, thêm EMAIL_USER và EMAIL_PASS (Gmail App Password).');
+    logger.warn('⚠️  [EMAIL] EMAIL_USER/EMAIL_PASS chưa được cấu hình — email xác nhận đơn hàng sẽ KHÔNG gửi được.');
+    logger.warn('⚠️  [EMAIL] Vào Render Dashboard > Environment, thêm EMAIL_USER và EMAIL_PASS (Gmail App Password).');
   } else {
-    console.log(`✅ [EMAIL] Cấu hình email OK — gửi từ: ${emailUser}`);
+    logger.info(`✅ [EMAIL] Cấu hình email OK — gửi từ: ${emailUser}`);
   }
 });
 
@@ -156,9 +157,9 @@ if (process.env.NODE_ENV === 'production') {
   const RENDER_URL = process.env.RENDER_URL || 'https://techstore-backend-l1zs.onrender.com';
   setInterval(() => {
     fetch(`${RENDER_URL}/api/health`)
-      .then(() => console.log('Self-ping OK:', new Date().toISOString()))
-      .catch((err: Error) => console.log('Self-ping failed:', err.message));
+      .then(() => logger.debug('Self-ping OK:', new Date().toISOString()))
+      .catch((err: Error) => logger.warn('Self-ping failed:', err.message));
   }, 14 * 60 * 1000); // Ping mỗi 14 phút
-  console.log('Self-ping enabled for Render keep-alive');
+  logger.info('Self-ping enabled for Render keep-alive');
 }
 
