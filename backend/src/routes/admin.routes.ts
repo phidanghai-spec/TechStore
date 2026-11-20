@@ -1,52 +1,53 @@
 import { Router } from 'express';
-import { AdminController } from '../controllers/admin.controller';
+import { AdminProductController } from '../controllers/admin-product.controller';
+import { AdminUserController } from '../controllers/admin-user.controller';
+import { AdminCouponController } from '../controllers/admin-coupon.controller';
+import { AdminModerationController } from '../controllers/admin-moderation.controller';
+import { AdminOrderController } from '../controllers/admin-order.controller';
 import { WarrantyController } from '../controllers/warranty.controller';
 import { verifyToken, requireAdmin } from '../middleware/auth.middleware';
 
 const router = Router();
 
-// Apply auth middleware to all admin routes
 router.use(verifyToken, requireAdmin);
 
 // Product Management
-router.get('/products', AdminController.getAllProducts);
-router.post('/products', AdminController.createProduct);
-router.put('/products/:id', AdminController.updateProduct);
-router.delete('/products/:id', AdminController.deleteProduct);
-router.post('/products/:id/stock-in', AdminController.stockIn); // Nhập kho
-router.post('/products/:id/stock-out', AdminController.stockOut); // Xuất kho thủ công
-router.get('/stock-movements', AdminController.getStockMovements); // Lịch sử nhập xuất kho
+router.get('/products', AdminProductController.getAllProducts);
+router.post('/products', AdminProductController.createProduct);
+router.put('/products/:id', AdminProductController.updateProduct);
+router.delete('/products/:id', AdminProductController.deleteProduct);
+router.post('/products/:id/stock-in', AdminProductController.stockIn);
+router.post('/products/:id/stock-out', AdminProductController.stockOut);
+router.get('/stock-movements', AdminProductController.getStockMovements);
 
 // User Management
-router.get('/users', AdminController.getAllUsers);
-router.post('/users', AdminController.createUser);
-router.put('/users/:id', AdminController.updateUser);
-router.put('/users/:id/password', AdminController.resetUserPassword);
-router.put('/users/:id/lock', AdminController.toggleLockUser);
+router.get('/users', AdminUserController.getAllUsers);
+router.post('/users', AdminUserController.createUser);
+router.put('/users/:id', AdminUserController.updateUser);
+router.put('/users/:id/password', AdminUserController.resetUserPassword);
+router.put('/users/:id/lock', AdminUserController.toggleLockUser);
 
 // Warranty Management
 router.get('/warranties', WarrantyController.getWarranties);
 router.put('/warranties/:id', WarrantyController.updateWarrantyStatus);
 
 // Coupon Management
-router.get('/coupons', AdminController.getAllCoupons);
-router.post('/coupons', AdminController.createCoupon);
-router.put('/coupons/:id', AdminController.updateCoupon);
-router.put('/coupons/:id/toggle', AdminController.toggleCoupon);
-router.delete('/coupons/:id', AdminController.deleteCoupon);
+router.get('/coupons', AdminCouponController.getAllCoupons);
+router.post('/coupons', AdminCouponController.createCoupon);
+router.put('/coupons/:id', AdminCouponController.updateCoupon);
+router.put('/coupons/:id/toggle', AdminCouponController.toggleCoupon);
+router.delete('/coupons/:id', AdminCouponController.deleteCoupon);
 
 // Q&A and Review Moderation
-router.get('/qnas', AdminController.getQnas);
-router.put('/qnas/:id/answer', AdminController.answerQna);
-router.delete('/qnas/:id', AdminController.deleteQna);
-router.get('/reviews', AdminController.getReviews);
-router.put('/reviews/:id/toggle', AdminController.toggleReviewApproval);
+router.get('/qnas', AdminModerationController.getQnas);
+router.put('/qnas/:id/answer', AdminModerationController.answerQna);
+router.delete('/qnas/:id', AdminModerationController.deleteQna);
+router.get('/reviews', AdminModerationController.getReviews);
+router.put('/reviews/:id/toggle', AdminModerationController.toggleReviewApproval);
 
-// Order Management
-router.get('/orders', AdminController.getAllOrders);
-router.put('/orders/:id/status', AdminController.updateOrderStatus);
-
-// Stats
-router.get('/stats', AdminController.getStatistics);
+// Order Management & Stats
+router.get('/orders', AdminOrderController.getAllOrders);
+router.put('/orders/:id/status', AdminOrderController.updateOrderStatus);
+router.get('/stats', AdminOrderController.getStatistics);
 
 export default router;
