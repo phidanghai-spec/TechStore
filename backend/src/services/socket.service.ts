@@ -11,11 +11,11 @@ export class SocketService {
       'http://localhost:3000',
       process.env.FRONTEND_URL,
       /https:\/\/.*\.vercel\.app$/
-    ].filter(Boolean);
+    ].filter((v): v is string | RegExp => Boolean(v));
 
     this.io = new SocketIOServer(httpServer, {
       cors: {
-        origin: allowedOrigins as any,
+        origin: allowedOrigins,
         methods: ['GET', 'POST'],
         credentials: true
       }
@@ -41,7 +41,8 @@ export class SocketService {
         message: string;
         roomId: string;
       }) => {
-        let { senderId, senderName, senderEmail, receiverId, message, roomId } = data;
+        const { senderId, senderName, senderEmail, message, roomId } = data;
+        let { receiverId } = data;
         
         try {
           // 1. Resolve Admin receiver if it is a placeholder

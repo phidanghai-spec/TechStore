@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Prisma } from '@prisma/client';
+import { Prisma, ProductStatus } from '@prisma/client';
 import prisma from '../services/prisma.service';
 
 function removeVietnameseTones(str: string): string {
@@ -76,7 +76,7 @@ export class ProductController {
       }
 
       if (status) {
-        where.status = status as any;
+        where.status = status as ProductStatus;
       }
 
       if (minPrice || maxPrice) {

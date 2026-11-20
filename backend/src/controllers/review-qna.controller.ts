@@ -8,7 +8,10 @@ export class ReviewQnaController {
    */
   public static async createReview(req: AuthenticatedRequest, res: Response) {
     const { productId, rating, comment } = req.body;
-    const userId = req.user?.id!;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Vui lòng đăng nhập.' });
+    }
 
     if (!productId || !rating || !comment) {
       return res.status(400).json({ message: 'Vui lòng cung cấp sản phẩm, số sao và nội dung đánh giá.' });
@@ -88,7 +91,10 @@ export class ReviewQnaController {
    */
   public static async createQna(req: AuthenticatedRequest, res: Response) {
     const { productId, question } = req.body;
-    const userId = req.user?.id!;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Vui lòng đăng nhập.' });
+    }
 
     if (!productId || !question) {
       return res.status(400).json({ message: 'Vui lòng cung cấp ID sản phẩm và câu hỏi.' });

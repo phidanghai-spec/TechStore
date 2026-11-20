@@ -5,7 +5,10 @@ import { AuthenticatedRequest } from '../middleware/auth.middleware';
 export class NotificationController {
   // GET /api/notifications — lấy thông báo của tôi (mới nhất trước), kèm số chưa đọc
   public static async getMyNotifications(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user?.id!;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Vui lòng đăng nhập.' });
+    }
     try {
       const notifications = await prisma.notification.findMany({
         where: { userId },
@@ -22,7 +25,10 @@ export class NotificationController {
 
   // PUT /api/notifications/:id/read — đánh dấu 1 thông báo đã đọc
   public static async markAsRead(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user?.id!;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Vui lòng đăng nhập.' });
+    }
     const { id } = req.params;
     try {
       await prisma.notification.updateMany({
@@ -37,7 +43,10 @@ export class NotificationController {
 
   // PUT /api/notifications/read-all — đánh dấu tất cả đã đọc
   public static async markAllAsRead(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user?.id!;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Vui lòng đăng nhập.' });
+    }
     try {
       await prisma.notification.updateMany({
         where: { userId, isRead: false },

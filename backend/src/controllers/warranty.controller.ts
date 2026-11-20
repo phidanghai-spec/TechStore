@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
+import { Prisma, WarrantyStatus } from '@prisma/client';
 import prisma from '../services/prisma.service';
+import { AuthenticatedRequest } from '../middleware/auth.middleware';
 
 export class WarrantyController {
   /**
@@ -44,7 +46,7 @@ export class WarrantyController {
   /**
    * Khách hàng lấy danh sách bảo hành cá nhân
    */
-  public static async getMyWarranties(req: any, res: Response) {
+  public static async getMyWarranties(req: AuthenticatedRequest, res: Response) {
     const userId = req.user?.id;
 
     try {
@@ -76,10 +78,10 @@ export class WarrantyController {
     const { status, query } = req.query;
 
     try {
-      const where: any = {};
+      const where: Prisma.WarrantyWhereInput = {};
 
       if (status) {
-        where.status = status as any;
+        where.status = status as WarrantyStatus;
       }
 
       if (query) {

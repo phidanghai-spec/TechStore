@@ -1,10 +1,23 @@
 import { Request, Response } from 'express';
-import { Prisma } from '@prisma/client';
+import { Prisma, Rank } from '@prisma/client';
 import { isRankEligible } from './coupon.controller';
 import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
 import { SocketService } from '../services/socket.service';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
+import { getErrorMessage } from '../types/common';
+
+interface OrderItemInput {
+  productId: string;
+  quantity: number;
+}
+
+interface OrderItemPrepared {
+  productId: string;
+  quantity: number;
+  price: number;
+  productName: string;
+}
 
 export class OrderController {
   /**
@@ -28,17 +41,18 @@ export class OrderController {
     }
 
     try {
+      const typedItems = items as OrderItemInput[];
       // Fetch products to verify price & stock
-      const productIds = items.map((i: any) => i.productId);
+      const productIds = typedItems.map((i) => i.productId);
       const dbProducts = await prisma.product.findMany({
         where: { id: { in: productIds } }
       });
 
       // Calculate total amount & verify stock
       let totalAmount = 0;
-      const orderItemsData: any[] = [];
+      const orderItemsData: OrderItemPrepared[] = [];
 
-      for (const item of items) {
+      for (const item of typedItems) {
         const p = dbProducts.find((prod: typeof dbProducts[0]) => prod.id === item.productId);
         if (!p) {
           return res.status(400).json({ message: `Sản phẩm ID ${item.productId} không tồn tại.` });
@@ -146,7 +160,7 @@ export class OrderController {
             totalAmount: finalAmount,
             discountAmount,
             items: {
-              create: orderItemsData.map((item: any) => ({
+              create: orderItemsData.map((item) => ({
                 productId: item.productId,
                 quantity: item.quantity,
                 price: item.price
@@ -160,6 +174,16 @@ export class OrderController {
 
         // Deduct product stock + ghi StockMovement EXPORT (lịch sử kho phản ánh bán hàng thật)
         for (const item of orderItemsData) {
+          // Kiểm tra tồn kho thời gian thực trong transaction để tránh race condition
+          const currentProd = await tx.product.findUnique({
+            where: { id: item.productId },
+            select: { stock: true, name: true }
+          });
+
+          if (!currentProd || currentProd.stock < item.quantity) {
+            throw new Error(`OUT_OF_STOCK: Sản phẩm "${currentProd?.name || item.productName}" không đủ số lượng trong kho (chỉ còn ${currentProd?.stock || 0}).`);
+          }
+
           await tx.product.update({
             where: { id: item.productId },
             data: {
@@ -217,7 +241,7 @@ export class OrderController {
                 where: { id: userId },
                 data: {
                   loyaltyPoints: newPoints,
-                  rank: newRank as any
+                  rank: newRank as Rank
                 }
               });
             }
@@ -267,10 +291,16 @@ export class OrderController {
         order: result
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Create order error:', error);
+      const errorMsg = getErrorMessage(error);
+      if (errorMsg.includes('OUT_OF_STOCK:')) {
+        return res.status(400).json({
+          message: errorMsg.replace('OUT_OF_STOCK:', '').trim()
+        });
+      }
       return res.status(500).json({ 
-        message: error?.message || 'Đã xảy ra lỗi hệ thống khi xử lý đặt hàng.' 
+        message: errorMsg || 'Đã xảy ra lỗi hệ thống khi xử lý đặt hàng.' 
       });
     }
   }
@@ -323,7 +353,7 @@ export class OrderController {
     const { startDate, endDate } = req.query;
 
     try {
-      const where: any = { userId };
+      const where: Prisma.OrderWhereInput = { userId };
 
       if (startDate || endDate) {
         where.createdAt = {};
@@ -433,7 +463,7 @@ export class OrderController {
                 where: { id: order.userId },
                 data: {
                   loyaltyPoints: newPoints,
-                  rank: newRank as any
+                  rank: newRank as Rank
                 }
               });
             }

@@ -40,13 +40,14 @@ function formatVnPayDate(date: Date): string {
 /**
  * Hàm sắp xếp object theo key và mã hóa urlencode (%20 -> +) chuẩn VNPAY
  */
-function sortObject(obj: Record<string, any>): Record<string, string> {
+function sortObject(obj: Record<string, string | number | undefined | null>): Record<string, string> {
   const sorted: Record<string, string> = {};
   const str: string[] = [];
 
   for (const key in obj) {
     if (Object.prototype.hasOwnProperty.call(obj, key)) {
-      if (obj[key] !== undefined && obj[key] !== null && obj[key] !== '') {
+      const val = obj[key];
+      if (val !== undefined && val !== null && val !== '') {
         str.push(encodeURIComponent(key));
       }
     }
@@ -56,7 +57,8 @@ function sortObject(obj: Record<string, any>): Record<string, string> {
 
   for (let i = 0; i < str.length; i++) {
     const k = str[i];
-    sorted[k] = encodeURIComponent(obj[k]).replace(/%20/g, '+');
+    const val = obj[k];
+    sorted[k] = encodeURIComponent(String(val ?? '')).replace(/%20/g, '+');
   }
 
   return sorted;
@@ -93,7 +95,7 @@ export class VnpayService {
       const txnRef = `${orderId}_${Date.now()}`;
       const vnpAmount = Math.round(amount * 100);
 
-      const vnpParams: Record<string, any> = {
+      const vnpParams: Record<string, string | number> = {
         vnp_Version: '2.1.0',
         vnp_Command: 'pay',
         vnp_TmnCode: VNPAY_TMN_CODE,
@@ -133,11 +135,11 @@ export class VnpayService {
         payUrl,
         txnRef,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('VnpayService createPaymentUrl error:', error);
       return {
         success: false,
-        message: error?.message || 'Không thể tạo liên kết thanh toán VNPAY.',
+        message: error instanceof Error ? error.message : 'Không thể tạo liên kết thanh toán VNPAY.',
       };
     }
   }
@@ -145,11 +147,14 @@ export class VnpayService {
   /**
    * Kiểm tra chữ ký HMAC-SHA512 từ VNPAY Return/IPN response
    */
-  public static verifyIpn(vnpParams: Record<string, any>): VnpayVerifyResult {
+  public static verifyIpn(vnpParams: Record<string, unknown>): VnpayVerifyResult {
     const secureHash = vnpParams['vnp_SecureHash'];
-    const paramsCopy = { ...vnpParams };
-    delete paramsCopy['vnp_SecureHash'];
-    delete paramsCopy['vnp_SecureHashType'];
+    const paramsCopy: Record<string, string | number | undefined | null> = {};
+    for (const [k, v] of Object.entries(vnpParams)) {
+      if (k !== 'vnp_SecureHash' && k !== 'vnp_SecureHashType') {
+        paramsCopy[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v ?? '');
+      }
+    }
 
     const sortedParams = sortObject(paramsCopy);
 

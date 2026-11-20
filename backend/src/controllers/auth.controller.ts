@@ -1,12 +1,13 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import jwt, { SignOptions } from 'jsonwebtoken';
 import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
+import { getErrorMessage } from '../types/common';
 
 const JWT_SECRET = process.env.JWT_SECRET as string;
-const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN || '30d') as any;
+const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN || '30d') as SignOptions['expiresIn'];
 
 export class AuthController {
   /**
@@ -322,12 +323,12 @@ export class AuthController {
         success: true,
         message: `Đã phát lệnh gửi email thử nghiệm đến ${targetEmail}. Vui lòng kiểm tra Hộp thư đến (và Hộp thư Rác/Spam).`
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Test email error:', error);
       return res.status(500).json({
         success: false,
         message: 'Lỗi gửi email thử nghiệm.',
-        error: error?.message || String(error)
+        error: getErrorMessage(error)
       });
     }
   }

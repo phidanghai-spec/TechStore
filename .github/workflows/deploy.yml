@@ -29,6 +29,14 @@ jobs:
         run: npx prisma generate
         working-directory: backend
 
+      - name: Lint Backend
+        run: npm run lint
+        working-directory: backend
+
+      - name: Typecheck Backend
+        run: npm run typecheck
+        working-directory: backend
+
       - name: Run Build
         run: npm run build
         working-directory: backend
@@ -51,8 +59,13 @@ jobs:
         run: npm ci
         working-directory: frontend
 
+      - name: Typecheck Frontend
+        run: npm run typecheck
+        working-directory: frontend
+
       - name: Run Build
         run: npm run build
         working-directory: frontend
         env:
-          NEXT_PUBLIC_API_URL: https://techstore-backend-ftzs.onrender.com
+          NEXT_PUBLIC_API_URL: https://techstore-backend-l1zs.onrender.com
+          NEXT_PUBLIC_SOCKET_URL: https://techstore-backend-l1zs.onrender.com

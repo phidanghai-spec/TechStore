@@ -1,8 +1,26 @@
 import { Request, Response } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, Content } from '@google/generative-ai';
 import prisma from '../services/prisma.service';
 import { logger } from '../utils/logger';
+import { getErrorMessage } from '../types/common';
+
+interface RagProductItem {
+  name: string;
+  brand: string;
+  salePrice: number;
+  originalPrice: number;
+  stock: number;
+  status: string;
+  tags: string | null;
+  slug: string;
+  category?: { name: string } | null;
+}
+
+interface ConversationMessage {
+  role: string;
+  content: string;
+}
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy_key',
@@ -93,7 +111,7 @@ async function getRelevantProducts(query: string): Promise<string> {
   }
 }
 
-function formatProductsContext(products: any[]): string {
+function formatProductsContext(products: RagProductItem[]): string {
   return products.map(p => {
     const salePriceFormatted = new Intl.NumberFormat('vi-VN').format(p.salePrice);
     const origPriceFormatted = new Intl.NumberFormat('vi-VN').format(p.originalPrice);
@@ -247,7 +265,7 @@ async function generateSmartFallbackAnswer(query: string): Promise<FallbackResul
 /**
  * RAG Chat với Google Gemini AI
  */
-async function callGeminiAi(trimmedMsg: string, productContext: string, conversationHistory: any[]): Promise<{ reply: string; suggestions: string[] }> {
+async function callGeminiAi(trimmedMsg: string, productContext: string, conversationHistory: ConversationMessage[]): Promise<{ reply: string; suggestions: string[] }> {
   const apiKey = process.env.GEMINI_API_KEY || '';
   const genAI = new GoogleGenerativeAI(apiKey);
 
@@ -268,7 +286,7 @@ Hãy tư vấn dựa trên thông tin sản phẩm trên. Nếu khách hỏi v�
     }
   });
 
-  const contents: any[] = [];
+  const contents: Content[] = [];
   if (Array.isArray(conversationHistory) && conversationHistory.length > 0) {
     const recentHistory = conversationHistory.slice(-10);
     for (const hist of recentHistory) {
@@ -289,8 +307,8 @@ Hãy tư vấn dựa trên thông tin sản phẩm trên. Nếu khách hỏi v�
   const result = await model.generateContent({ contents });
   const rawReply = result.response.text();
 
-  let reply = rawReply;
-  let suggestions: string[] = [];
+  let reply: string;
+  let suggestions: string[];
 
   try {
     const stripped = rawReply
@@ -335,8 +353,8 @@ export class AiController {
           suggestions: result.suggestions,
           provider: 'Google Gemini AI (RAG)'
         });
-      } catch (geminiError: any) {
-        console.error('Google Gemini AI chat error, falling back:', geminiError?.message || geminiError);
+      } catch (geminiError: unknown) {
+        console.error('Google Gemini AI chat error, falling back:', getErrorMessage(geminiError));
       }
     }
 
@@ -407,8 +425,8 @@ Hãy tư vấn dựa trên thông tin sản phẩm trên. Nếu khách hỏi v�
             outputTokens: response.usage.output_tokens
           }
         });
-      } catch (claudeError: any) {
-        console.error('Claude AI chat error:', claudeError?.message || claudeError);
+      } catch (claudeError: unknown) {
+        console.error('Claude AI chat error:', getErrorMessage(claudeError));
       }
     }
 

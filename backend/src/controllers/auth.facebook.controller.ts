@@ -1,14 +1,26 @@
 import { Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
+import jwt, { SignOptions } from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import prisma from '../services/prisma.service';
+
+interface FacebookTokenResponse {
+  access_token?: string;
+  error?: unknown;
+}
+
+interface FacebookProfileResponse {
+  id?: string;
+  name?: string;
+  email?: string;
+  error?: unknown;
+}
 
 const FACEBOOK_APP_ID = process.env.FACEBOOK_APP_ID;
 const FACEBOOK_APP_SECRET = process.env.FACEBOOK_APP_SECRET;
 const FACEBOOK_CALLBACK_URL = process.env.FACEBOOK_CALLBACK_URL;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 const JWT_SECRET = process.env.JWT_SECRET as string;
-const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN || '30d') as any;
+const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN || '30d') as SignOptions['expiresIn'];
 
 export class FacebookAuthController {
   /**
@@ -59,7 +71,7 @@ export class FacebookAuthController {
       )}&client_secret=${FACEBOOK_APP_SECRET}&code=${code}`;
 
       const tokenRes = await fetch(tokenUrl);
-      const tokenData: any = await tokenRes.json();
+      const tokenData = (await tokenRes.json()) as FacebookTokenResponse;
 
       if (!tokenRes.ok || !tokenData.access_token) {
         console.error('Error exchanging code for access token:', tokenData);
@@ -73,7 +85,7 @@ export class FacebookAuthController {
       // 2. Fetch Facebook user profile details
       const profileUrl = `https://graph.facebook.com/me?fields=id,name,email&access_token=${accessToken}`;
       const profileRes = await fetch(profileUrl);
-      const profileData: any = await profileRes.json();
+      const profileData = (await profileRes.json()) as FacebookProfileResponse;
 
       if (!profileRes.ok || !profileData.id) {
         console.error('Error fetching Facebook user profile:', profileData);
@@ -134,7 +146,7 @@ export class FacebookAuthController {
 
       return res.redirect(redirectTarget);
 
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Facebook callback crash:', err);
       return res.redirect(
         `${FRONTEND_URL}/account?error=${encodeURIComponent('Lỗi hệ thống trong quá trình đăng nhập Facebook.')}`

@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 import { logger } from '../utils/logger';
+import { getErrorMessage } from '../types/common';
 
 dotenv.config();
 
@@ -152,8 +153,8 @@ export class MailService {
       const info = await transporter.sendMail(mailOptions);
       logger.info(`✅ [EMAIL] Gửi email xác nhận đơn hàng thành công tới: ${email}`, info.messageId);
       return info;
-    } catch (err: any) {
-      console.error(`❌ [EMAIL ERROR] Không thể gửi email tới ${email}:`, err?.message || err);
+    } catch (err: unknown) {
+      console.error(`❌ [EMAIL ERROR] Không thể gửi email tới ${email}:`, getErrorMessage(err));
       throw err;
     }
   }

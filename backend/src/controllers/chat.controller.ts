@@ -7,7 +7,10 @@ export class ChatController {
    * Khách hàng lấy lịch sử chat với Admin
    */
   public static async getChatHistory(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user?.id!;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Vui lòng đăng nhập.' });
+    }
 
     try {
       // Find the admin user first
@@ -105,7 +108,10 @@ export class ChatController {
    */
   public static async getChatHistoryForAdmin(req: AuthenticatedRequest, res: Response) {
     const { customerId } = req.params;
-    const adminId = req.user?.id!;
+    const adminId = req.user?.id;
+    if (!adminId) {
+      return res.status(401).json({ message: 'Vui lòng đăng nhập.' });
+    }
 
     try {
       const messages = await prisma.chatMessage.findMany({

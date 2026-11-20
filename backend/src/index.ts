@@ -6,6 +6,7 @@ import compression from 'compression';
 import { SocketService } from './services/socket.service';
 import prisma from './services/prisma.service';
 import { logger } from './utils/logger';
+import { HttpError } from './types/common';
 
 // Load environment variables
 dotenv.config();
@@ -86,7 +87,7 @@ app.get('/health', (req, res) => {
           data: {
             name: cleanName,
             slug,
-            status: (p.status as any) === 'OUT_OF_STOCK' ? 'NORMAL' : p.status
+            status: String(p.status) === 'OUT_OF_STOCK' ? 'NORMAL' : p.status
           }
         });
         logger.info(`[Auto-Clean] Cleaned product name: ${p.name} -> ${cleanName}`);
@@ -129,7 +130,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/ai', aiRoutes);
 
 // Error Handling Middleware
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((err: HttpError, req: express.Request, res: express.Response, next: express.NextFunction) => {
   console.error(err.stack);
   res.status(err.status || 500).json({
     message: err.message || 'Đã xảy ra lỗi hệ thống nghiêm trọng',

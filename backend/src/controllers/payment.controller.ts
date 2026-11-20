@@ -6,6 +6,13 @@ import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
 import { SocketService } from '../services/socket.service';
 import { logger } from '../utils/logger';
+import { getErrorMessage } from '../types/common';
+
+interface OrderEmailItem {
+  quantity: number;
+  price: number;
+  product?: { name: string } | null;
+}
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
@@ -64,7 +71,7 @@ async function processMomoPaymentResult(realOrderId: string, resultCode: number)
           totalAmount: order.totalAmount,
           discountAmount: order.discountAmount,
           paymentMethod: order.paymentMethod,
-          items: (order.items || []).map((item: any) => ({
+          items: (order.items || []).map((item: OrderEmailItem) => ({
             productName: item.product?.name || 'Sản phẩm',
             quantity: item.quantity,
             price: item.price
@@ -153,7 +160,7 @@ async function processVnpayPaymentResult(orderId: string, responseCode: string, 
         totalAmount: order.totalAmount,
         discountAmount: order.discountAmount,
         paymentMethod: order.paymentMethod,
-        items: (order.items || []).map((item: any) => ({
+        items: (order.items || []).map((item: OrderEmailItem) => ({
           productName: item.product?.name || 'Sản phẩm',
           quantity: item.quantity,
           price: item.price
@@ -258,7 +265,7 @@ export class PaymentController {
           message: result.message || 'Không thể kết nối đến cổng thanh toán MoMo.',
         });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Create MoMo payment error:', error);
       return res.status(500).json({ message: 'Lỗi hệ thống khi tạo thanh toán MoMo.' });
     }
@@ -358,7 +365,7 @@ export class PaymentController {
         success: true,
         redirectUrl: finalRedirectUrl,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('MoMo mock submit error:', error);
       return res.status(500).json({ message: 'Lỗi hệ thống khi xử lý MoMo Mock Submit.' });
     }
@@ -375,11 +382,13 @@ export class PaymentController {
     const isValid = MomoService.verifyRedirectSignature(req.query);
 
     if (resultCode === '0' && isValid) {
-      let realOrderId = '';
+      let realOrderId: string;
       try {
         const decoded = JSON.parse(Buffer.from(extraData as string, 'base64').toString('utf-8'));
         realOrderId = decoded.orderId || '';
-      } catch {}
+      } catch {
+        realOrderId = '';
+      }
 
       return res.status(200).json({
         success: true,
@@ -454,7 +463,7 @@ export class PaymentController {
           message: result.message || 'Không thể tạo liên kết thanh toán VNPAY.',
         });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Create VNPAY payment error:', error);
       return res.status(500).json({ message: 'Lỗi hệ thống khi tạo thanh toán VNPAY.' });
     }
@@ -496,8 +505,8 @@ export class PaymentController {
 
       const result = await processVnpayPaymentResult(verify.orderId, verify.responseCode, verify.amount);
       return res.status(200).json({ RspCode: result.rspCode, Message: result.message });
-    } catch (error: any) {
-      console.error('VNPAY IPN error:', error);
+    } catch (error: unknown) {
+      console.error('VNPAY IPN error:', getErrorMessage(error));
       return res.status(200).json({ RspCode: '99', Message: 'Unknown error' });
     }
   }
@@ -547,7 +556,7 @@ export class PaymentController {
         success: true,
         redirectUrl: finalRedirectUrl,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('VNPAY mock submit error:', error);
       return res.status(500).json({ message: 'Lỗi hệ thống khi xử lý VNPAY Mock Submit.' });
     }

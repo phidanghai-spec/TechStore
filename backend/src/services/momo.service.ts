@@ -1,5 +1,16 @@
 import crypto from 'crypto';
 import { logger } from '../utils/logger';
+import { getErrorMessage } from '../types/common';
+
+interface MomoApiResponse {
+  resultCode?: number;
+  message?: string;
+  payUrl?: string;
+  qrCodeUrl?: string;
+  deeplink?: string;
+}
+
+type MomoPayload = Record<string, unknown>;
 
 /**
  * MoMo Payment Service — Tích hợp MoMo Sandbox/Production
@@ -93,7 +104,7 @@ export class MomoService {
         body: JSON.stringify(requestBody),
       });
 
-      const data = await response.json() as any;
+      const data = (await response.json()) as MomoApiResponse;
 
       // [DEBUG] Log full response từ MoMo
       logger.debug('[MoMo] Response from MoMo API:', {
@@ -119,11 +130,11 @@ export class MomoService {
           requestId,
         };
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('MoMo createPaymentUrl error:', error);
       return {
         success: false,
-        message: error.message || 'Lỗi kết nối đến cổng thanh toán MoMo',
+        message: getErrorMessage(error) || 'Lỗi kết nối đến cổng thanh toán MoMo',
       };
     }
   }
@@ -131,13 +142,15 @@ export class MomoService {
   /**
    * Xác thực chữ ký IPN từ MoMo callback
    */
-  public static verifyIpnSignature(body: any): boolean {
+  public static verifyIpnSignature(body: MomoPayload): boolean {
     try {
       const {
         partnerCode, orderId, requestId, amount, orderInfo,
         orderType, transId, resultCode, message, payType,
         responseTime, extraData, signature
       } = body;
+
+      const sigStr = typeof signature === 'string' ? signature : '';
 
       const rawSignature = [
         `accessKey=${MOMO_ACCESS_KEY}`,
@@ -160,13 +173,13 @@ export class MomoService {
         .update(rawSignature)
         .digest('hex');
 
-      const isMatch = signature === expectedSignature;
+      const isMatch = sigStr === expectedSignature;
       // [DEBUG] Log kết quả verify IPN signature
       logger.debug('[MoMo IPN] Signature verification:', {
         resultCode,
         transId,
         signatureMatch: isMatch,
-        receivedSignature: signature ? signature.substring(0, 16) + '...' : 'MISSING',
+        receivedSignature: sigStr ? sigStr.substring(0, 16) + '...' : 'MISSING',
         expectedSignature: expectedSignature.substring(0, 16) + '...',
       });
       return isMatch;
@@ -178,7 +191,7 @@ export class MomoService {
   /**
    * Xác thực chữ ký Redirect từ MoMo (khi khách quay về)
    */
-  public static verifyRedirectSignature(query: any): boolean {
+  public static verifyRedirectSignature(query: MomoPayload): boolean {
     try {
       const {
         partnerCode, orderId, requestId, amount, orderInfo,

@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
-import { Prisma } from '@prisma/client';
+import { OrderStatus, Prisma, Rank } from '@prisma/client';
 import prisma from '../services/prisma.service';
 import { SocketService } from '../services/socket.service';
+import { AuthenticatedRequest } from '../middleware/auth.middleware';
+import { getErrorMessage, isPrismaKnownError } from '../types/common';
 
 export class AdminController {
   // ==========================================
@@ -44,9 +46,9 @@ export class AdminController {
       });
 
       return res.status(201).json({ message: 'Thêm sản phẩm mới thành công.', product });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Create product error:', error);
-      if (error.code === 'P2002') {
+      if (isPrismaKnownError(error, 'P2002')) {
         return res.status(400).json({ message: 'Tên sản phẩm này đã tồn tại (trùng slug).' });
       }
       return res.status(500).json({ message: 'Lỗi hệ thống khi thêm sản phẩm.' });
@@ -251,7 +253,7 @@ export class AdminController {
     const { fullName, phone, address, address2, bankAccount, dob, role, loyaltyPoints, rank, deposit } = req.body;
 
     try {
-      const dataToUpdate: any = {};
+      const dataToUpdate: Prisma.UserUpdateInput = {};
       if (fullName !== undefined) dataToUpdate.fullName = fullName;
       if (phone !== undefined) dataToUpdate.phone = phone;
       if (address !== undefined) dataToUpdate.address = address;
@@ -335,7 +337,7 @@ export class AdminController {
       const targetUsers = await prisma.user.findMany({
         where: {
           role: 'CUSTOMER',
-          ...(coupon.targetRank !== 'ALL' ? { rank: coupon.targetRank as any } : {}),
+          ...(coupon.targetRank !== 'ALL' ? { rank: coupon.targetRank as Rank } : {}),
         },
         select: { id: true },
       });
@@ -367,9 +369,9 @@ export class AdminController {
       }
 
       return res.status(201).json({ message: 'Tạo mã giảm giá thành công.', coupon });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Create coupon error:', error);
-      if (error.code === 'P2002') {
+      if (isPrismaKnownError(error, 'P2002')) {
         return res.status(400).json({ message: 'Mã giảm giá này đã tồn tại.' });
       }
       return res.status(500).json({ message: 'Lỗi hệ thống khi tạo mã giảm giá.' });
@@ -427,9 +429,9 @@ export class AdminController {
         }
       });
       return res.status(200).json({ message: 'Cập nhật mã giảm giá thành công.', coupon });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Update coupon error:', error);
-      if (error.code === 'P2002') {
+      if (isPrismaKnownError(error, 'P2002')) {
         return res.status(400).json({ message: 'Mã giảm giá này đã tồn tại.' });
       }
       return res.status(500).json({ message: 'Lỗi hệ thống khi cập nhật mã giảm giá.' });
@@ -559,25 +561,23 @@ export class AdminController {
     const { status, startDate, endDate } = req.query;
 
     try {
-      const where: any = {};
+      const where: Prisma.OrderWhereInput = {};
 
       if (status && typeof status === 'string' && status.trim() !== '') {
-        where.orderStatus = status as any;
+        where.orderStatus = status as OrderStatus;
       }
 
       if (startDate && typeof startDate === 'string' && startDate.trim() !== '') {
         const d = new Date(startDate);
         if (!isNaN(d.getTime())) {
-          where.createdAt = where.createdAt || {};
-          where.createdAt.gte = d;
+          where.createdAt = { ...(where.createdAt as Prisma.DateTimeFilter), gte: d };
         }
       }
 
       if (endDate && typeof endDate === 'string' && endDate.trim() !== '') {
         const d = new Date(endDate);
         if (!isNaN(d.getTime())) {
-          where.createdAt = where.createdAt || {};
-          where.createdAt.lte = d;
+          where.createdAt = { ...(where.createdAt as Prisma.DateTimeFilter), lte: d };
         }
       }
 
@@ -600,16 +600,16 @@ export class AdminController {
       });
 
       return res.status(200).json(orders);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Get all orders admin error:', error);
-      return res.status(500).json({ message: error?.message || 'Không thể tải danh sách đơn hàng.' });
+      return res.status(500).json({ message: getErrorMessage(error) || 'Không thể tải danh sách đơn hàng.' });
     }
   }
 
   /**
    * Cập nhật trạng thái và xử lý đơn hàng
    */
-  public static async updateOrderStatus(req: Request, res: Response) {
+  public static async updateOrderStatus(req: AuthenticatedRequest, res: Response) {
     const { id } = req.params;
     const { orderStatus, deliveryStaff, paymentStatus, cancelReason } = req.body;
 
@@ -623,7 +623,7 @@ export class AdminController {
         return res.status(404).json({ message: 'Không tìm thấy đơn hàng.' });
       }
 
-      const updateData: any = {};
+      const updateData: Prisma.OrderUpdateInput = {};
       if (orderStatus) updateData.orderStatus = orderStatus;
       if (deliveryStaff !== undefined) updateData.deliveryStaff = deliveryStaff;
       if (paymentStatus) updateData.paymentStatus = paymentStatus;
@@ -636,7 +636,7 @@ export class AdminController {
 
       // Xử lý hoàn kho tự động nếu bị hủy bởi Admin
       if (orderStatus === 'CANCELLED' && order.orderStatus !== 'CANCELLED') {
-        const adminUser = (req as any).user;
+        const adminUser = req.user;
         await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
           await tx.order.update({
             where: { id },
@@ -726,23 +726,21 @@ export class AdminController {
     const { startDate, endDate } = req.query;
 
     try {
-      const dateFilter: any = {
+      const dateFilter: Prisma.OrderWhereInput = {
         orderStatus: 'DELIVERED' // Chỉ tính doanh thu trên đơn hàng giao thành công
       };
 
       if (startDate && typeof startDate === 'string' && startDate.trim() !== '') {
         const d = new Date(startDate);
         if (!isNaN(d.getTime())) {
-          dateFilter.createdAt = dateFilter.createdAt || {};
-          dateFilter.createdAt.gte = d;
+          dateFilter.createdAt = { ...(dateFilter.createdAt as Prisma.DateTimeFilter), gte: d };
         }
       }
 
       if (endDate && typeof endDate === 'string' && endDate.trim() !== '') {
         const d = new Date(endDate);
         if (!isNaN(d.getTime())) {
-          dateFilter.createdAt = dateFilter.createdAt || {};
-          dateFilter.createdAt.lte = d;
+          dateFilter.createdAt = { ...(dateFilter.createdAt as Prisma.DateTimeFilter), lte: d };
         }
       }
 
@@ -761,19 +759,17 @@ export class AdminController {
       const onlineRevenue = totalRevenue - codRevenue;
 
       // 3. Order status count
-      const allOrdersFilter: any = {};
+      const allOrdersFilter: Prisma.OrderWhereInput = {};
       if (startDate && typeof startDate === 'string' && startDate.trim() !== '') {
         const d = new Date(startDate);
         if (!isNaN(d.getTime())) {
-          allOrdersFilter.createdAt = allOrdersFilter.createdAt || {};
-          allOrdersFilter.createdAt.gte = d;
+          allOrdersFilter.createdAt = { ...(allOrdersFilter.createdAt as Prisma.DateTimeFilter), gte: d };
         }
       }
       if (endDate && typeof endDate === 'string' && endDate.trim() !== '') {
         const d = new Date(endDate);
         if (!isNaN(d.getTime())) {
-          allOrdersFilter.createdAt = allOrdersFilter.createdAt || {};
-          allOrdersFilter.createdAt.lte = d;
+          allOrdersFilter.createdAt = { ...(allOrdersFilter.createdAt as Prisma.DateTimeFilter), lte: d };
         }
       }
 
@@ -818,9 +814,9 @@ export class AdminController {
         chartData
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Get statistics error:', error);
-      return res.status(500).json({ message: error?.message || 'Lỗi hệ thống khi tải báo cáo thống kê.' });
+      return res.status(500).json({ message: getErrorMessage(error) || 'Lỗi hệ thống khi tải báo cáo thống kê.' });
     }
   }
 
@@ -832,10 +828,10 @@ export class AdminController {
    * Nhập kho sản phẩm — ghi StockMovement và tăng stock
    * POST /api/admin/products/:id/stock-in
    */
-  public static async stockIn(req: Request, res: Response) {
+  public static async stockIn(req: AuthenticatedRequest, res: Response) {
     const { id } = req.params;
     const { quantity, note } = req.body;
-    const adminUser = (req as any).user;
+    const adminUser = req.user;
 
     if (!quantity || isNaN(parseInt(quantity)) || parseInt(quantity) <= 0) {
       return res.status(400).json({ message: 'Số lượng nhập kho phải là số nguyên dương.' });
@@ -870,9 +866,9 @@ export class AdminController {
         stock: result.product.stock,
         movement: result.movement
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Stock-in error:', error);
-      if (error.code === 'P2025') {
+      if (isPrismaKnownError(error, 'P2025')) {
         return res.status(404).json({ message: 'Không tìm thấy sản phẩm.' });
       }
       return res.status(500).json({ message: 'Lỗi hệ thống khi nhập kho.' });
@@ -887,10 +883,10 @@ export class AdminController {
    * Xuất kho sản phẩm (hàng hư, điều chỉnh) — ghi StockMovement và giảm stock
    * POST /api/admin/products/:id/stock-out
    */
-  public static async stockOut(req: Request, res: Response) {
+  public static async stockOut(req: AuthenticatedRequest, res: Response) {
     const { id } = req.params;
     const { quantity, note } = req.body;
-    const adminUser = (req as any).user;
+    const adminUser = req.user;
 
     if (!quantity || isNaN(parseInt(quantity)) || parseInt(quantity) <= 0) {
       return res.status(400).json({ message: 'Số lượng xuất kho phải là số nguyên dương.' });
@@ -936,9 +932,9 @@ export class AdminController {
         stock: result.product.stock,
         movement: result.movement
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Stock-out error:', error);
-      if (error.code === 'P2025') {
+      if (isPrismaKnownError(error, 'P2025')) {
         return res.status(404).json({ message: 'Không tìm thấy sản phẩm.' });
       }
       return res.status(500).json({ message: 'Lỗi hệ thống khi xuất kho.' });
@@ -957,25 +953,26 @@ export class AdminController {
     const { productId, type, from, to, page = '1', limit = '20' } = req.query;
 
     try {
-      const where: any = {};
+      const where: Prisma.StockMovementWhereInput = {};
 
       if (productId) where.productId = productId as string;
       if (type && ['IMPORT', 'EXPORT', 'ADJUST'].includes(type as string)) {
         where.type = type as string;
       }
       if (from || to) {
-        where.createdAt = {};
+        const createdAtFilter: Prisma.DateTimeFilter = {};
         if (from) {
           const fromDate = new Date(from as string);
-          if (!isNaN(fromDate.getTime())) where.createdAt.gte = fromDate;
+          if (!isNaN(fromDate.getTime())) createdAtFilter.gte = fromDate;
         }
         if (to) {
           const toDate = new Date(to as string);
           if (!isNaN(toDate.getTime())) {
             toDate.setHours(23, 59, 59, 999);
-            where.createdAt.lte = toDate;
+            createdAtFilter.lte = toDate;
           }
         }
+        where.createdAt = createdAtFilter;
       }
 
       const pageNum = Math.max(1, parseInt(page as string) || 1);
@@ -1003,7 +1000,7 @@ export class AdminController {
         page: pageNum,
         totalPages: Math.ceil(total / limitNum)
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Get stock movements error:', error);
       return res.status(500).json({ message: 'Lỗi hệ thống khi tải lịch sử kho.' });
     }
