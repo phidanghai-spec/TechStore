@@ -16,44 +16,42 @@ function CheckoutResultContent() {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    const resultCode = searchParams.get('resultCode');
-    const momoOrderId = searchParams.get('orderId') || '';
-    const vnpResponseCode = searchParams.get('vnp_ResponseCode');
-    const paymentMethodParam = searchParams.get('paymentMethod');
-    const successParam = searchParams.get('success');
-    const pendingOrderId = localStorage.getItem('pendingOrderId') || '';
+    Promise.resolve().then(() => {
+      const resultCode = searchParams.get('resultCode');
+      const momoOrderId = searchParams.get('orderId') || '';
+      const vnpResponseCode = searchParams.get('vnp_ResponseCode');
+      const paymentMethodParam = searchParams.get('paymentMethod');
+      const successParam = searchParams.get('success');
+      const pendingOrderId = localStorage.getItem('pendingOrderId') || '';
 
-    // 1. Kiểm tra từ VNPAY redirect
-    if (paymentMethodParam === 'VNPAY' || vnpResponseCode !== null) {
-      const realOrder = momoOrderId || pendingOrderId;
-      setOrderId(realOrder);
-      if (vnpResponseCode === '00' || successParam === 'true') {
-        setStatus('success');
-        setMessage('Thanh toán VNPAY thành công! Đơn hàng của bạn đã được xác nhận.');
-      } else {
-        setStatus('failed');
-        setMessage(`Thanh toán VNPAY không thành công (Mã phản hồi: ${vnpResponseCode || 'Lỗi'}). Bạn có thể thanh toán COD khi nhận hàng.`);
-      }
-      localStorage.removeItem('pendingOrderId');
-    }
-    // 2. Kiểm tra từ MoMo redirect
-    else if (resultCode !== null) {
-      if (resultCode === '0') {
-        setStatus('success');
-        setOrderId(pendingOrderId || momoOrderId);
-        setMessage('Thanh toán MoMo thành công! Đơn hàng của bạn đang được xử lý.');
+      if (paymentMethodParam === 'VNPAY' || vnpResponseCode !== null) {
+        const realOrder = momoOrderId || pendingOrderId;
+        setOrderId(realOrder);
+        if (vnpResponseCode === '00' || successParam === 'true') {
+          setStatus('success');
+          setMessage('Thanh toán VNPAY thành công! Đơn hàng của bạn đã được xác nhận.');
+        } else {
+          setStatus('failed');
+          setMessage(`Thanh toán VNPAY không thành công (Mã phản hồi: ${vnpResponseCode || 'Lỗi'}). Bạn có thể thanh toán COD khi nhận hàng.`);
+        }
         localStorage.removeItem('pendingOrderId');
+      } else if (resultCode !== null) {
+        if (resultCode === '0') {
+          setStatus('success');
+          setOrderId(pendingOrderId || momoOrderId);
+          setMessage('Thanh toán MoMo thành công! Đơn hàng của bạn đang được xử lý.');
+          localStorage.removeItem('pendingOrderId');
+        } else {
+          setStatus('failed');
+          setMessage('Thanh toán MoMo thất bại hoặc đã bị hủy. Đơn hàng vẫn được ghi nhận — bạn có thể thanh toán COD khi nhận hàng.');
+          setOrderId(pendingOrderId || momoOrderId);
+          localStorage.removeItem('pendingOrderId');
+        }
       } else {
-        setStatus('failed');
-        setMessage('Thanh toán MoMo thất bại hoặc đã bị hủy. Đơn hàng vẫn được ghi nhận — bạn có thể thanh toán COD khi nhận hàng.');
-        setOrderId(pendingOrderId || momoOrderId);
-        localStorage.removeItem('pendingOrderId');
+        router.push('/');
       }
-    } else {
-      // Không có params → redirect về trang chủ
-      router.push('/');
-    }
-  }, [searchParams]);
+    });
+  }, [searchParams, router]);
 
   return (
     <>

@@ -8,32 +8,38 @@ import Footer from '../../components/Footer';
 import dynamic from 'next/dynamic';
 const ChatWidget = dynamic(() => import('../../components/ChatWidget'), { ssr: false });
 
+interface CartItem {
+  productId: string;
+  name: string;
+  price: number;
+  imageUrl?: string;
+  quantity: number;
+  maxStock?: number;
+}
+
 export default function CartClient() {
-  const [cartItems, setCartItems] = useState<any[]>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [totalPrice, setTotalPrice] = useState(0);
 
-  // Load cart from localStorage
-  const loadCart = () => {
-    const storedCart = localStorage.getItem('cart');
-    if (storedCart) {
-      try {
-        const parsedCart = JSON.parse(storedCart);
-        setCartItems(parsedCart);
-        calculateTotal(parsedCart);
-      } catch (e) {
-        setCartItems([]);
-      }
-    }
-  };
-
-  useEffect(() => {
-    loadCart();
-  }, []);
-
-  const calculateTotal = (items: any[]) => {
+  const calculateTotal = (items: CartItem[]) => {
     const total = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
     setTotalPrice(total);
   };
+
+  useEffect(() => {
+    const storedCart = localStorage.getItem('cart');
+    if (storedCart) {
+      try {
+        const parsedCart = JSON.parse(storedCart) as CartItem[];
+        Promise.resolve().then(() => {
+          setCartItems(parsedCart);
+          calculateTotal(parsedCart);
+        });
+      } catch {
+        Promise.resolve().then(() => setCartItems([]));
+      }
+    }
+  }, []);
 
   const handleUpdateQuantity = (productId: string, newQty: number) => {
     const updated = cartItems.map(item => {

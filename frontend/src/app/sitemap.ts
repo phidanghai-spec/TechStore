@@ -21,36 +21,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     // 1. Fetch categories dynamically
-    let categoryUrls: any[] = [];
+    let categoryUrls: MetadataRoute.Sitemap = [];
     try {
       const catRes = await fetch(`${BACKEND_URL}/api/products/categories`);
       if (catRes.ok) {
-        const cats = await catRes.json();
-        categoryUrls = cats.map((cat: any) => ({
+        const cats = (await catRes.json()) as Array<{ slug: string }>;
+        categoryUrls = cats.map((cat) => ({
           url: `${FRONTEND_URL}/shop?category=${cat.slug}`,
           lastModified: new Date(),
           changeFrequency: 'weekly' as const,
           priority: 0.8,
         }));
       }
-    } catch (e) {
+    } catch {
       console.warn('Failed to fetch categories for sitemap');
     }
 
     // 2. Fetch products dynamically
-    let productUrls: any[] = [];
+    let productUrls: MetadataRoute.Sitemap = [];
     try {
       const prodRes = await fetch(`${BACKEND_URL}/api/products?limit=150`);
       if (prodRes.ok) {
-        const data = await prodRes.json();
-        productUrls = (data.products || []).map((p: any) => ({
+        const data = (await prodRes.json()) as { products?: Array<{ slug: string; updatedAt?: string }> };
+        productUrls = (data.products || []).map((p) => ({
           url: `${FRONTEND_URL}/san-pham/${p.slug}`,
           lastModified: new Date(p.updatedAt || new Date()),
           changeFrequency: 'weekly' as const,
           priority: 0.7,
         }));
       }
-    } catch (e) {
+    } catch {
       console.warn('Failed to fetch products for sitemap');
     }
     

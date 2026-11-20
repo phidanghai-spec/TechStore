@@ -48,14 +48,44 @@ const MOCK_PRODUCTS = [
   { id: '15', name: 'SSD Samsung 970 EVO Plus 1TB', slug: 'ssd-samsung-970-evo-plus-1tb', originalPrice: 2490000, salePrice: 2190000, stock: 40, status: 'BEST_SELLER' as const, imageUrl: 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=800&auto=format&fit=crop&q=80', brand: 'Samsung', avgRating: 4.8, category: { name: 'Linh kiện', slug: 'linh-kien' }, description: '{}' }
 ];
 
+interface ShopProduct {
+  id: string;
+  name: string;
+  slug: string;
+  brand: string;
+  originalPrice: number;
+  salePrice: number;
+  stock: number;
+  status: 'HOT' | 'BEST_SELLER' | 'NORMAL';
+  imageUrl: string;
+  avgRating?: number;
+  ratingsCount?: number;
+  reviewCount?: number;
+  description?: string;
+  category?: { name: string; slug: string };
+}
+
+interface ShopCategory {
+  id?: string;
+  name: string;
+  slug: string;
+}
+
+interface ShopPagination {
+  totalItems: number;
+  totalPages: number;
+  currentPage: number;
+  limit: number;
+}
+
 function ShopContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
   // Filters State
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<ShopProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<ShopCategory[]>([]);
   
   // Active Filter state
   const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || '');
@@ -67,7 +97,7 @@ function ShopContent() {
   const [searchVal, setSearchVal] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || '');
 
-  const [pagination, setPagination] = useState<any>({
+  const [pagination, setPagination] = useState<ShopPagination>({
     totalItems: 0,
     totalPages: 1,
     currentPage: 1,
@@ -96,58 +126,6 @@ function ShopContent() {
     };
     fetchCats();
   }, []);
-
-  // Fetch Products based on filters
-  const loadProducts = async () => {
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams();
-      const cat = searchParams.get('category') || '';
-      const brd = searchParams.get('brand') || '';
-      const srch = searchParams.get('search') || '';
-      const stat = searchParams.get('status') || '';
-      const pg = searchParams.get('page') || '1';
-      
-      if (cat) params.append('category', cat);
-      if (brd) params.append('brand', brd);
-      if (minPrice) params.append('minPrice', minPrice);
-      if (maxPrice) params.append('maxPrice', maxPrice);
-      if (ram) params.append('ram', ram);
-      if (storage) params.append('storage', storage);
-      if (srch) params.append('search', srch);
-      if (stat) params.append('status', stat);
-      params.append('page', pg);
-      params.append('limit', '12');
-
-      const res = await fetch(`${BACKEND_URL}/api/products?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setProducts(data.products || []);
-        setPagination(data.pagination || {
-          totalItems: data.products?.length || 0,
-          totalPages: 1,
-          currentPage: 1,
-          limit: 12
-        });
-      } else {
-        fallbackFiltering(cat, brd, srch, stat);
-      }
-    } catch (err) {
-      fallbackFiltering();
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Sync state with URL search params and load products when URL updates
-  useEffect(() => {
-    setActiveCategory(searchParams.get('category') || '');
-    setActiveBrand(searchParams.get('brand') || '');
-    setSearchVal(searchParams.get('search') || '');
-    setStatusFilter(searchParams.get('status') || '');
-    
-    loadProducts();
-  }, [searchParams]);
 
   // Handle client-side fallback filtering
   const fallbackFiltering = (cat?: string, brd?: string, srch?: string, stat?: string) => {
@@ -190,6 +168,59 @@ function ShopContent() {
       limit: 12
     });
   };
+
+  // Fetch Products based on filters
+  const loadProducts = async () => {
+    setIsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      const cat = searchParams.get('category') || '';
+      const brd = searchParams.get('brand') || '';
+      const srch = searchParams.get('search') || '';
+      const stat = searchParams.get('status') || '';
+      const pg = searchParams.get('page') || '1';
+      
+      if (cat) params.append('category', cat);
+      if (brd) params.append('brand', brd);
+      if (minPrice) params.append('minPrice', minPrice);
+      if (maxPrice) params.append('maxPrice', maxPrice);
+      if (ram) params.append('ram', ram);
+      if (storage) params.append('storage', storage);
+      if (srch) params.append('search', srch);
+      if (stat) params.append('status', stat);
+      params.append('page', pg);
+      params.append('limit', '12');
+
+      const res = await fetch(`${BACKEND_URL}/api/products?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setProducts(data.products || []);
+        setPagination(data.pagination || {
+          totalItems: data.products?.length || 0,
+          totalPages: 1,
+          currentPage: 1,
+          limit: 12
+        });
+      } else {
+        fallbackFiltering(cat, brd, srch, stat);
+      }
+    } catch {
+      fallbackFiltering();
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Sync state with URL search params and load products when URL updates
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      setActiveCategory(searchParams.get('category') || '');
+      setActiveBrand(searchParams.get('brand') || '');
+      setSearchVal(searchParams.get('search') || '');
+      setStatusFilter(searchParams.get('status') || '');
+      loadProducts();
+    });
+  }, [searchParams]);
 
   const handleCategoryChange = (val: string) => {
     setActiveCategory(val);

@@ -15,13 +15,31 @@ export default function Header() {
   const [cartCount, setCartCount] = useState(0);
   const [user, setUser] = useState<{ fullName: string; role: string } | null>(null);
 
+  interface HeaderNotification {
+    id: string;
+    title: string;
+    message: string;
+    isRead?: boolean;
+    createdAt?: string;
+  }
+
+  interface SearchSuggestion {
+    id: string;
+    name: string;
+    slug: string;
+    price: number;
+    salePrice: number;
+    image?: string;
+    imageUrl?: string;
+  }
+
   // Notification States
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
   // Trạng thái tìm kiếm tự động gợi ý (Autocomplete)
-  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -44,8 +62,8 @@ export default function Header() {
       const storedCart = localStorage.getItem('cart');
       if (storedCart) {
         try {
-          const cartItems = JSON.parse(storedCart);
-          const totalQty = cartItems.reduce((acc: number, item: any) => acc + item.quantity, 0);
+          const cartItems = JSON.parse(storedCart) as Array<{ quantity: number }>;
+          const totalQty = cartItems.reduce((acc, item) => acc + item.quantity, 0);
           setCartCount(totalQty);
         } catch (e) {
           setCartCount(0);
@@ -85,8 +103,10 @@ export default function Header() {
   // Gọi API lấy gợi ý tìm kiếm sản phẩm với độ trễ (debounce) 300ms
   useEffect(() => {
     if (searchQuery.trim().length < 2) {
-      setSuggestions([]);
-      setShowSuggestions(false);
+      Promise.resolve().then(() => {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      });
       return;
     }
 
@@ -129,7 +149,7 @@ export default function Header() {
     // Lắng nghe thông báo realtime
     const socket: Socket = io(SOCKET_URL, { withCredentials: true });
     socket.emit('join_room', userId);
-    socket.on('new_notification', (payload: any) => {
+    socket.on('new_notification', (payload: { title: string; message: string }) => {
       setUnreadCount((prev) => prev + 1);
       setNotifications((prev) => [{ ...payload, id: `temp_${Date.now()}`, isRead: false, createdAt: new Date().toISOString() }, ...prev]);
     });
@@ -309,7 +329,7 @@ export default function Header() {
                         {notifications.length === 0 ? (
                           <p className="text-secondary fs-8 text-center py-3 mb-0">Chưa có thông báo nào.</p>
                         ) : (
-                          notifications.map((n: any) => (
+                          notifications.map((n) => (
                             <div key={n.id} className="border-bottom border-secondary py-2 px-1 hover-bg-secondary rounded">
                               <p className="text-white fs-8 fw-bold mb-1">{n.title}</p>
                               <p className="text-secondary fs-9 mb-0">{n.message}</p>

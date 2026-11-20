@@ -9,9 +9,24 @@ const ChatWidget = dynamic(() => import('../../components/ChatWidget'), { ssr: f
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'https://techstore-backend-l1zs.onrender.com';
 
+interface CheckoutCartItem {
+  id?: string;
+  productId: string;
+  name?: string;
+  price: number;
+  quantity: number;
+  imageUrl?: string;
+}
+
+interface AppliedCouponInfo {
+  code: string;
+  discountType: string;
+  discountValue: number;
+}
+
 export default function CheckoutClient() {
   const router = useRouter();
-  const [cartItems, setCartItems] = useState<any[]>([]);
+  const [cartItems, setCartItems] = useState<CheckoutCartItem[]>([]);
   const [totalAmount, setTotalAmount] = useState(0);
 
   // Thông tin Form khách hàng
@@ -23,7 +38,7 @@ export default function CheckoutClient() {
 
   // Trạng thái Mã giảm giá (Coupon)
   const [couponCode, setCouponCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCouponInfo | null>(null);
   const [discountAmount, setDiscountAmount] = useState(0);
   const [couponError, setCouponError] = useState('');
   const [couponSuccess, setCouponSuccess] = useState('');
@@ -39,71 +54,59 @@ export default function CheckoutClient() {
 
   // Giảm giá theo Cấp độ thành viên (Member Rank)
   const [userRank, setUserRank] = useState<'SILVER' | 'GOLD' | 'PLATINUM' | null>(null);
-  const [rankDiscount, setRankDiscount] = useState(0);
+  const rankDiscount =
+    userRank === 'GOLD' ? totalAmount * 0.02 : userRank === 'PLATINUM' ? totalAmount * 0.05 : 0;
 
   useEffect(() => {
-    // 1. Tải thông tin giỏ hàng từ localStorage
-    const storedCart = localStorage.getItem('cart');
-    if (storedCart) {
-      try {
-        const parsed = JSON.parse(storedCart);
-        if (parsed.length === 0) {
+    Promise.resolve().then(() => {
+      const storedCart = localStorage.getItem('cart');
+      if (storedCart) {
+        try {
+          const parsed = JSON.parse(storedCart) as CheckoutCartItem[];
+          if (parsed.length === 0) {
+            router.push('/cart');
+            return;
+          }
+          setCartItems(parsed);
+          const total = parsed.reduce((acc, item) => acc + item.price * item.quantity, 0);
+          setTotalAmount(total);
+        } catch {
           router.push('/cart');
-          return;
         }
-        setCartItems(parsed);
-        const total = parsed.reduce((acc: number, item: any) => acc + item.price * item.quantity, 0);
-        setTotalAmount(total);
-      } catch (e) {
+      } else {
         router.push('/cart');
       }
-    } else {
-      router.push('/cart');
-    }
 
-    // 2. Load User Profile if logged in
-    // Ưu tiên: (1) user thông thường, (2) admin_user, (3) hiện modal khách
-    const storedUser = localStorage.getItem('user');
-    const storedAdminUser = localStorage.getItem('admin_user');
+      const storedUser = localStorage.getItem('user');
+      const storedAdminUser = localStorage.getItem('admin_user');
 
-    if (storedUser) {
-      try {
-        const user = JSON.parse(storedUser);
-        setCustomerName(user.fullName || '');
-        setCustomerPhone(user.phone || '');
-        setCustomerEmail(user.email || '');
-        setCustomerAddress(user.address || '');
-        setUserRank(user.rank || null);
-      } catch (e) {
-        // ignore
+      if (storedUser) {
+        try {
+          const user = JSON.parse(storedUser);
+          setCustomerName(user.fullName || '');
+          setCustomerPhone(user.phone || '');
+          setCustomerEmail(user.email || '');
+          setCustomerAddress(user.address || '');
+          setUserRank(user.rank || null);
+        } catch {
+          // ignore
+        }
+      } else if (storedAdminUser) {
+        try {
+          const adminUser = JSON.parse(storedAdminUser);
+          setCustomerName(adminUser.fullName || 'Admin');
+          setCustomerPhone(adminUser.phone || '');
+          setCustomerEmail(adminUser.email || '');
+          setCustomerAddress(adminUser.address || '');
+          setUserRank(adminUser.rank || null);
+        } catch {
+          // ignore
+        }
+      } else {
+        setShowAuthModal(true);
       }
-    } else if (storedAdminUser) {
-      // Admin dùng admin_token để test mua hàng
-      try {
-        const adminUser = JSON.parse(storedAdminUser);
-        setCustomerName(adminUser.fullName || 'Admin');
-        setCustomerPhone(adminUser.phone || '');
-        setCustomerEmail(adminUser.email || '');
-        setCustomerAddress(adminUser.address || '');
-        setUserRank(adminUser.rank || null);
-      } catch (e) {
-        // ignore
-      }
-    } else {
-      // Khách vãng lai — hiển thị modal nhắc đăng nhập (không chặn cứng)
-      setShowAuthModal(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (userRank === 'GOLD') {
-      setRankDiscount(totalAmount * 0.02);
-    } else if (userRank === 'PLATINUM') {
-      setRankDiscount(totalAmount * 0.05);
-    } else {
-      setRankDiscount(0);
-    }
-  }, [totalAmount, userRank]);
+    });
+  }, [router]);
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,8 +209,7 @@ export default function CheckoutClient() {
 
             if (momoData.success && momoData.payUrl) {
               localStorage.setItem('pendingOrderId', data.orderId);
-              // Redirect đến trang thanh toán MoMo thực
-              window.location.href = momoData.payUrl;
+              window.location.assign(momoData.payUrl);
               return;
             } else {
               // Hiển thị lỗi MoMo inline thay vì alert()
@@ -245,7 +247,7 @@ export default function CheckoutClient() {
 
             if (vnpayData.success && vnpayData.payUrl) {
               localStorage.setItem('pendingOrderId', data.orderId);
-              window.location.href = vnpayData.payUrl;
+              window.location.assign(vnpayData.payUrl);
               return;
             } else {
               alert(`Đặt hàng thành công! Mã đơn: #${data.orderId.substring(0, 8).toUpperCase()}\n\nKhông thể kết nối cổng VNPAY (${vnpayData.message || 'lỗi không xác định'}). Vui lòng thanh toán COD khi nhận hàng.`);

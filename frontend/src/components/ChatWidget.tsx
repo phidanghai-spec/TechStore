@@ -25,7 +25,7 @@ export default function ChatWidget() {
   const [chatMode, setChatMode] = useState<ChatMode>('ai');
 
   // Các trạng thái dùng chung
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<{ id?: string; fullName: string; email: string } | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [inputMessage, setInputMessage] = useState('');
@@ -58,13 +58,15 @@ export default function ChatWidget() {
     const storedUser = localStorage.getItem('user');
     if (storedUser) {
       try {
-        const parsedUser = JSON.parse(storedUser);
-        setUser(parsedUser);
-        setCustomerName(parsedUser.fullName);
-        setCustomerEmail(parsedUser.email);
-        setIsRegistered(true);
-      } catch (e) {
-        setUser(null);
+        const parsedUser = JSON.parse(storedUser) as { id?: string; fullName: string; email: string };
+        Promise.resolve().then(() => {
+          setUser(parsedUser);
+          setCustomerName(parsedUser.fullName);
+          setCustomerEmail(parsedUser.email);
+          setIsRegistered(true);
+        });
+      } catch {
+        Promise.resolve().then(() => setUser(null));
       }
     }
   }, []);
@@ -95,7 +97,7 @@ export default function ChatWidget() {
         .catch(console.error);
     }
 
-    socket.on('receive_message', (msg: any) => {
+    socket.on('receive_message', (msg: Message) => {
       setAdminMessages(prev => [...prev, msg]);
     });
 
@@ -313,7 +315,7 @@ export default function ChatWidget() {
                         key={i}
                         onClick={(e) => {
                           e.preventDefault();
-                          handleAiSend(e as any, suggestion);
+                          handleAiSend(e as unknown as React.FormEvent, suggestion);
                         }}
                         className="btn btn-outline-secondary btn-sm text-start text-white"
                         style={{ fontSize: '0.68rem', borderRadius: '12px', padding: '4px 10px' }}

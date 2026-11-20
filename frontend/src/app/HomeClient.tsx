@@ -126,16 +126,44 @@ function getRankLabel(rank: string) {
   return { text: 'Silver', color: '#c0c0c0', discount: '0%' };
 }
 
+interface HomeProduct {
+  id: string;
+  name: string;
+  slug: string;
+  brand: string;
+  originalPrice: number;
+  salePrice: number;
+  stock: number;
+  status: 'HOT' | 'BEST_SELLER' | 'NORMAL';
+  imageUrl: string;
+  avgRating?: number;
+  ratingsCount?: number;
+  reviewCount?: number;
+  category?: { name: string };
+}
+
+interface HomeWarrantyResult {
+  id: string;
+  warrantyCode: string;
+  customerName: string;
+  customerPhone: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  notes?: string | null;
+  product?: { name?: string; imageUrl?: string; brand?: string } | null;
+}
+
 export default function HomeClient() {
-  const [hotProducts, setHotProducts] = useState<any[]>([]);
-  const [bestSellers, setBestSellers] = useState<any[]>([]);
+  const [hotProducts, setHotProducts] = useState<HomeProduct[]>([]);
+  const [bestSellers, setBestSellers] = useState<HomeProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<{ fullName: string; rank: string } | null>(null);
-  const [recentlyViewed, setRecentlyViewed] = useState<any[]>([]);
+  const [recentlyViewed, setRecentlyViewed] = useState<HomeProduct[]>([]);
 
   // Warranty Track State
   const [warrantyQuery, setWarrantyQuery] = useState('');
-  const [warrantyResults, setWarrantyResults] = useState<any[] | null>(null);
+  const [warrantyResults, setWarrantyResults] = useState<HomeWarrantyResult[] | null>(null);
   const [warrantyLoading, setWarrantyLoading] = useState(false);
   const [warrantyError, setWarrantyError] = useState('');
 
@@ -213,10 +241,12 @@ export default function HomeClient() {
     // Cập nhật banner ngay khi user đăng nhập mà không cần reload trang
     window.addEventListener('user-logged-in', loadUser);
 
-    try {
-      const raw = localStorage.getItem('recently_viewed');
-      if (raw) setRecentlyViewed(JSON.parse(raw));
-    } catch (e) { /* ignore */ }
+    Promise.resolve().then(() => {
+      try {
+        const raw = localStorage.getItem('recently_viewed');
+        if (raw) setRecentlyViewed(JSON.parse(raw));
+      } catch { /* ignore */ }
+    });
 
     // 1. Fetch products from API
     const fetchProducts = async () => {
@@ -531,7 +561,7 @@ export default function HomeClient() {
           <div className="container-fluid px-md-5">
             <h4 className="text-uppercase m-0 text-white border-start border-primary border-4 ps-3 mb-4">🕒 ĐÃ XEM GẦN ĐÂY</h4>
             <div className="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
-              {recentlyViewed.map((item: any) => (
+              {recentlyViewed.map((item) => (
                 <ProductCard key={item.id} product={item} />
               ))}
             </div>

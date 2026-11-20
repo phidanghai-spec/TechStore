@@ -40,7 +40,7 @@ function MomoMockContent() {
       const data = await res.json();
 
       if (res.ok && data.success && data.redirectUrl) {
-        window.location.href = data.redirectUrl;
+        window.location.assign(data.redirectUrl);
       } else {
         setError(data.message || 'Lỗi xử lý thanh toán giả lập.');
         setLoading(false);

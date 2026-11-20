@@ -14,15 +14,11 @@ function ResetPasswordContent() {
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(
+    !token ? 'Mã xác thực khôi phục mật khẩu không hợp lệ hoặc đã thiếu.' : ''
+  );
   const [success, setSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!token) {
-      setError('Mã xác thực khôi phục mật khẩu không hợp lệ hoặc đã thiếu.');
-    }
-  }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

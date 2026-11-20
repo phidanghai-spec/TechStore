@@ -70,7 +70,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     }
 
     // Check if product already in cart
-    const existingIndex = cartItems.findIndex((item: any) => item.productId === product.id);
+    const existingIndex = cartItems.findIndex((item: { productId: string }) => item.productId === product.id);
     if (existingIndex > -1) {
       cartItems[existingIndex].quantity += 1;
       cartItems[existingIndex].price = finalPrice; // Update to consistent finalPrice

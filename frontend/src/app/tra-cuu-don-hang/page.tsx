@@ -24,11 +24,36 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
  * Trang Tra cứu đơn hàng công khai (Không cần đăng nhập)
  * Khách hàng nhập Mã đơn hoặc Số điện thoại để tìm lịch sử đơn hàng
  */
+interface TrackedOrderItem {
+  quantity: number;
+  price: number;
+  product?: {
+    name?: string;
+    imageUrl?: string;
+  } | null;
+}
+
+interface TrackedOrder {
+  id: string;
+  createdAt: string;
+  orderStatus: string;
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  totalAmount: number;
+  discountAmount: number;
+  cancelReason?: string | null;
+  deliveryStaff?: string | null;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  items?: TrackedOrderItem[];
+}
+
 export default function TraCuuDonHangPage() {
   // Biến lưu từ khóa tìm kiếm (Mã đơn hoặc SĐT)
   const [query, setQuery] = useState('');
   // Danh sách các đơn hàng tìm thấy
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<TrackedOrder[]>([]);
   // Trạng thái đang tải dữ liệu
   const [loading, setLoading] = useState(false);
   // Trạng thái đã bấm tìm kiếm hay chưa
@@ -120,7 +145,7 @@ export default function TraCuuDonHangPage() {
                 <div className="text-center py-5">
                   <div style={{ fontSize: '3rem' }}>📭</div>
                   <p className="text-secondary mt-3 fs-7">
-                    Không tìm thấy đơn hàng nào với từ khóa <strong className="text-white">"{query}"</strong>
+                    Không tìm thấy đơn hàng nào với từ khóa <strong className="text-white">&ldquo;{query}&rdquo;</strong>
                   </p>
                   <small className="text-secondary">
                     Hãy kiểm tra lại mã đơn hàng hoặc số điện thoại đã đặt hàng.
@@ -169,7 +194,7 @@ export default function TraCuuDonHangPage() {
 
                           {/* Items */}
                           <div className="mb-3">
-                            {order.items?.map((item: any, k: number) => (
+                            {order.items?.map((item, k) => (
                               <div key={k} className="d-flex justify-content-between align-items-center fs-7 py-2 border-bottom border-dark">
                                 <div className="d-flex align-items-center gap-2">
                                   <img

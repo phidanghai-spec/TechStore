@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import Image from 'next/image';
 import Header from '../../../components/Header';
 import Footer from '../../../components/Footer';
@@ -10,19 +11,51 @@ import { validateProductImage } from '../../../utils/image';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'https://techstore-backend-l1zs.onrender.com';
 
-export default function ProductDetailClient({ initialProduct }: { initialProduct: any }) {
-  const [product, setProduct] = useState<any>(initialProduct);
+interface ProductReviewItem {
+  rating: number;
+  comment: string;
+  createdAt: string;
+  user?: { fullName?: string } | null;
+}
+
+interface ProductQnaItem {
+  question: string;
+  answer?: string | null;
+  user?: { fullName?: string } | null;
+}
+
+interface ProductDetailItem {
+  id: string;
+  slug: string;
+  name: string;
+  brand: string;
+  originalPrice: number;
+  salePrice: number;
+  price?: number;
+  stock: number;
+  status: string;
+  imageUrl: string;
+  description: string;
+  avgRating?: number;
+  ratingsCount?: number;
+  category?: { name?: string; slug: string };
+  reviews?: ProductReviewItem[];
+  qnas?: ProductQnaItem[];
+}
+
+export default function ProductDetailClient({ initialProduct }: { initialProduct: ProductDetailItem }) {
+  const [product, setProduct] = useState<ProductDetailItem>(initialProduct);
   const [quantity, setQuantity] = useState(1);
-  const [user, setUser] = useState<any>(null);
-  const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
+  const [user, setUser] = useState<{ id?: string; fullName?: string } | null>(null);
+  const [relatedProducts, setRelatedProducts] = useState<ProductDetailItem[]>([]);
 
   // Lưu lịch sử xem sản phẩm gần đây (VIỆC 2)
   useEffect(() => {
     if (!product?.id) return;
     try {
       const raw = localStorage.getItem('recently_viewed');
-      let list: any[] = raw ? JSON.parse(raw) : [];
-      list = list.filter((p: any) => p.id !== product.id);
+      let list: Partial<ProductDetailItem>[] = raw ? JSON.parse(raw) : [];
+      list = list.filter((p) => p.id !== product.id);
       list.unshift({
         id: product.id,
         slug: product.slug,
@@ -48,7 +81,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     fetch(`${BACKEND_URL}/api/products?category=${categorySlug}&limit=8`)
       .then((res) => res.json())
       .then((data) => {
-        const filtered = (data.products || []).filter((p: any) => p.id !== product.id);
+        const filtered = ((data.products || []) as ProductDetailItem[]).filter((p) => p.id !== product.id);
         setRelatedProducts(filtered.slice(0, 4));
       })
       .catch(() => setRelatedProducts([]));
@@ -64,7 +97,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
   const finalPrice = product ? (discountPercent > 0 ? product.originalPrice - discountAmount : product.salePrice) : 0;
 
   // Kiểm tra đường dẫn hình ảnh sản phẩm hợp lệ
-  const displayImage = product ? validateProductImage(product.imageUrl, product) : '';
+  const displayImage = product ? validateProductImage(product.imageUrl, product) || '' : '';
 
   // Khai báo state cho Form Đánh giá (Review)
   const [rating, setRating] = useState(5);
@@ -84,20 +117,24 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     const storedUser = localStorage.getItem('user');
     if (storedUser) {
       try {
-        setUser(JSON.parse(storedUser));
-      } catch (e) {
-        setUser(null);
+        const parsed = JSON.parse(storedUser);
+        Promise.resolve().then(() => setUser(parsed));
+      } catch {
+        Promise.resolve().then(() => setUser(null));
       }
     }
   }, []);
 
   // Check if user is allowed to review
   useEffect(() => {
+    let active = true;
     const checkPurchase = async () => {
       const token = localStorage.getItem('token');
       if (!token) {
-        setCanReview(false);
-        setReviewReason('Bạn vui lòng đăng nhập để đánh giá sản phẩm.');
+        if (active) {
+          setCanReview(false);
+          setReviewReason('Bạn vui lòng đăng nhập để đánh giá sản phẩm.');
+        }
         return;
       }
       try {
@@ -106,6 +143,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
             'Authorization': `Bearer ${token}`
           }
         });
+        if (!active) return;
         if (res.ok) {
           const data = await res.json();
           setCanReview(data.canReview);
@@ -114,17 +152,26 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
           setCanReview(false);
           setReviewReason('Lỗi kiểm tra quyền đánh giá.');
         }
-      } catch (err) {
-        setCanReview(false);
-        setReviewReason('Lỗi kết nối máy chủ.');
+      } catch {
+        if (active) {
+          setCanReview(false);
+          setReviewReason('Lỗi kết nối máy chủ.');
+        }
       }
     };
     if (product?.id && user) {
       checkPurchase();
     } else {
-      setCanReview(false);
-      setReviewReason('Bạn vui lòng đăng nhập để đánh giá sản phẩm.');
+      Promise.resolve().then(() => {
+        if (active) {
+          setCanReview(false);
+          setReviewReason('Bạn vui lòng đăng nhập để đánh giá sản phẩm.');
+        }
+      });
     }
+    return () => {
+      active = false;
+    };
   }, [product?.id, user]);
 
   // Fetch product detail (to refresh reviews/Q&As after submission)
@@ -177,7 +224,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       }
     }
 
-    const existingIndex = cartItems.findIndex((item: any) => item.productId === product.id);
+    const existingIndex = cartItems.findIndex((item: { productId: string }) => item.productId === product.id);
     if (existingIndex > -1) {
       cartItems[existingIndex].quantity += quantity;
       cartItems[existingIndex].price = finalPrice; // Keep it consistent
@@ -284,7 +331,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
           {/* Breadcrumbs */}
           <nav aria-label="breadcrumb" className="mb-4">
             <ol className="breadcrumb">
-              <li className="breadcrumb-item"><a href="/" className="text-secondary text-decoration-none">Trang chủ</a></li>
+              <li className="breadcrumb-item"><Link href="/" className="text-secondary text-decoration-none">Trang chủ</Link></li>
               <li className="breadcrumb-item"><a href={`/shop?category=${product.category?.slug}`} className="text-secondary text-decoration-none">{product.category?.name}</a></li>
               <li className="breadcrumb-item active text-white" aria-current="page">{product.name}</li>
             </ol>
@@ -467,7 +514,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                     {(!product.reviews || product.reviews.length === 0) && (
                       <p className="text-secondary fs-7 text-center">Chưa có đánh giá nào cho sản phẩm này.</p>
                     )}
-                    {product.reviews?.map((rev: any, i: number) => (
+                    {product.reviews?.map((rev, i) => (
                       <div key={i} className="border-bottom border-secondary pb-3">
                         <div className="d-flex justify-content-between mb-2">
                           <strong className="fs-7 text-white">{rev.user?.fullName}</strong>
@@ -509,7 +556,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                     {(!product.qnas || product.qnas.length === 0) && (
                       <p className="text-secondary fs-7 text-center">Chưa có câu hỏi nào cho sản phẩm này.</p>
                     )}
-                    {product.qnas?.map((q: any, i: number) => (
+                    {product.qnas?.map((q, i) => (
                       <div key={i} className="bg-dark p-3 rounded border border-secondary">
                         <div className="mb-2">
                           <strong className="fs-7 text-white">❓ {q.user?.fullName}:</strong>
@@ -541,7 +588,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
           <div className="container-fluid px-md-5">
             <h4 className="text-uppercase m-0 text-white border-start border-primary border-4 ps-3 mb-4">🛒 SẢN PHẨM CÙNG DANH MỤC</h4>
             <div className="row g-3">
-              {relatedProducts.map((p: any) => (
+              {relatedProducts.map((p) => (
                 <div key={p.id} className="col-6 col-md-3">
                   <a href={`/san-pham/${p.slug}`} className="text-decoration-none">
                     <div className="card bg-dark border-secondary h-100 hover-border-primary transition-all">

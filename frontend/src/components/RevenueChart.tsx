@@ -2,8 +2,13 @@
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
+interface RevenueChartPoint {
+  date: string;
+  revenue: number;
+}
+
 interface RevenueChartProps {
-  data: any[];
+  data: RevenueChartPoint[];
 }
 
 export default function RevenueChart({ data }: RevenueChartProps) {
@@ -43,7 +48,7 @@ export default function RevenueChart({ data }: RevenueChartProps) {
             tick={{ fontSize: 12 }}
           />
           <Tooltip 
-            formatter={(value: any) => [formatCurrency(Number(value)), 'Doanh thu']}
+            formatter={(value) => [formatCurrency(Number(value ?? 0)), 'Doanh thu']}
             labelFormatter={(label) => `Ngày: ${label}`}
             contentStyle={{ backgroundColor: '#111', borderColor: '#444', borderRadius: '6px', color: '#fff' }} 
           />
