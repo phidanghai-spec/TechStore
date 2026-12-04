@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   mysql:
     image: mysql:8.0
@@ -12,6 +10,26 @@ services:
       - "3307:3306"
     volumes:
       - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    container_name: techstore_redis
+    restart: always
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   adminer:
     image: adminer
@@ -20,28 +38,83 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
 
-  backend:
+  db-init:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: techstore_backend
-    restart: always
-    ports:
-      - "5000:5000"
+    container_name: techstore_db_init
     environment:
       - DATABASE_URL=mysql://root:root@mysql:3306/techstore
+    command: ["sh", "-c", "npx prisma db push --skip-generate"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  backend-1:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: techstore_backend_1
+    restart: always
+    ports:
+      - "5001:5000"
+    environment:
+      - INSTANCE_ID=backend-1
+      - NODE_ENV=production
+      - DATABASE_URL=mysql://root:root@mysql:3306/techstore?connection_limit=25&pool_timeout=30
+      - REDIS_URL=redis://redis:6379
       - PORT=5000
       - JWT_SECRET=techstore_jwt_secret_2026
       - FRONTEND_URL=http://localhost:3000
-      - SMTP_HOST=smtp.gmail.com # Keep it for double reference or replace
-      - EMAIL_HOST=smtp.gmail.com
-      - EMAIL_PORT=587
-      - EMAIL_USER=your_email@gmail.com
-      - EMAIL_PASS=your_gmail_app_password
+      - ORDER_RATE_LIMIT_MAX=20
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+
+  backend-2:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: techstore_backend_2
+    restart: always
+    ports:
+      - "5002:5000"
+    environment:
+      - INSTANCE_ID=backend-2
+      - NODE_ENV=production
+      - DATABASE_URL=mysql://root:root@mysql:3306/techstore?connection_limit=25&pool_timeout=30
+      - REDIS_URL=redis://redis:6379
+      - PORT=5000
+      - JWT_SECRET=techstore_jwt_secret_2026
+      - FRONTEND_URL=http://localhost:3000
+      - ORDER_RATE_LIMIT_MAX=20
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: techstore_nginx
+    restart: always
+    ports:
+      - "5000:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend-1
+      - backend-2
 
   frontend:
     build:
@@ -58,7 +131,8 @@ services:
       - NODE_ENV=production
       - PORT=3000
     depends_on:
-      - backend
+      - nginx
 
 volumes:
   mysqldata:
+  redisdata:

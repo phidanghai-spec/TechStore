@@ -1,6 +1,8 @@
 import { Server as SocketIOServer } from 'socket.io';
 import { Server as HTTPServer } from 'http';
+import { createAdapter } from '@socket.io/redis-adapter';
 import prisma from './prisma.service';
+import { createSocketAdapterClients } from './redis.service';
 import { logger } from '../utils/logger';
 
 export class SocketService {
@@ -21,6 +23,12 @@ export class SocketService {
       }
     });
 
+    const adapterClients = createSocketAdapterClients();
+    if (adapterClients) {
+      this.io.adapter(createAdapter(adapterClients.pubClient, adapterClients.subClient));
+      logger.info('Socket.io Redis Adapter enabled.');
+    }
+
     logger.info('Socket.io initialized.');
 
     this.io.on('connection', (socket) => {
@@ -30,6 +38,17 @@ export class SocketService {
       socket.on('join_room', (roomId: string) => {
         socket.join(roomId);
         logger.debug(`Socket ${socket.id} joined room: ${roomId}`);
+      });
+
+      // Lightweight cross-node sync event for cluster verification
+      socket.on('cluster_ping', (payload: { roomId: string; message: string; fromInstance?: string }) => {
+        if (!payload?.roomId) return;
+        this.io?.to(payload.roomId).emit('cluster_pong', {
+          roomId: payload.roomId,
+          message: payload.message,
+          relayedBy: process.env.INSTANCE_ID || 'unknown',
+          timestamp: Date.now(),
+        });
       });
 
       // Handle message sending

@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'http';
+import os from 'os';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import compression from 'compression';
@@ -29,6 +30,7 @@ const app = express();
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 const PORT = process.env.PORT || 5000;
+const INSTANCE_ID = process.env.INSTANCE_ID || os.hostname();
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
 const allowedOrigins = [
@@ -37,6 +39,10 @@ const allowedOrigins = [
 ].filter(Boolean) as string[];
 
 // Middlewares
+app.use((req, res, next) => {
+  res.setHeader('X-Backend-Instance', INSTANCE_ID);
+  next();
+});
 app.use(compression());
 app.use(cors({
   origin: (origin, callback) => {
@@ -64,11 +70,11 @@ app.get('/', (req, res) => {
 
 // Health check
 app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.status(200).json({ status: 'ok', instanceId: INSTANCE_ID, timestamp: new Date().toISOString() });
 });
 
-// Auto cleanup stale "(Hết hàng)" from product names when stock > 0
-(async () => {
+// Auto cleanup stale "(Hết hàng)" from product names when stock > 0 (run only on primary node)
+if (INSTANCE_ID !== 'backend-2') (async () => {
   try {
     const products = await prisma.product.findMany({
       where: {
@@ -100,7 +106,7 @@ app.get('/health', (req, res) => {
 })();
 
 app.get('/api/health', (req, res) => {
-  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.status(200).json({ status: 'ok', instanceId: INSTANCE_ID, timestamp: new Date().toISOString() });
 });
 
 // Import and Register Routes
