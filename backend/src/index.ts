@@ -27,7 +27,7 @@ process.on('uncaughtException', (err) => {
 });
 
 const app = express();
-app.set('trust proxy', 1);
+app.set('trust proxy', 2);
 const server = http.createServer(app);
 const PORT = process.env.PORT || 5000;
 const INSTANCE_ID = process.env.INSTANCE_ID || os.hostname();

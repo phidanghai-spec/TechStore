@@ -6,10 +6,14 @@ import { MailService } from '../services/mail.service';
 import { SocketService } from '../services/socket.service';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { getErrorMessage } from '../types/common';
+import { normalizeAndSortOrderItems, OrderItemInput } from '../dsa/lock-order';
 
-interface OrderItemInput {
-  productId: string;
-  quantity: number;
+class OrderConflictError extends Error {
+  public readonly status = 409;
+  constructor(message: string) {
+    super(message);
+    this.name = 'OrderConflictError';
+  }
 }
 
 interface OrderItemPrepared {
@@ -41,14 +45,19 @@ export class OrderController {
     }
 
     try {
-      const typedItems = items as OrderItemInput[];
-      // Fetch products to verify price & stock
+      let typedItems: OrderItemInput[];
+      try {
+        typedItems = normalizeAndSortOrderItems(items as OrderItemInput[]);
+      } catch (validationErr: unknown) {
+        return res.status(400).json({ message: getErrorMessage(validationErr).replace('INVALID_ITEM:', '').trim() });
+      }
+      // Fetch products to verify price & existence
       const productIds = typedItems.map((i) => i.productId);
       const dbProducts = await prisma.product.findMany({
         where: { id: { in: productIds } }
       });
 
-      // Calculate total amount & verify stock
+      // Calculate total amount & fast pre-check stock (returns 409 Conflict if already exhausted)
       let totalAmount = 0;
       const orderItemsData: OrderItemPrepared[] = [];
 
@@ -58,7 +67,7 @@ export class OrderController {
           return res.status(400).json({ message: `Sản phẩm ID ${item.productId} không tồn tại.` });
         }
         if (p.stock < item.quantity) {
-          return res.status(400).json({ message: `Sản phẩm "${p.name}" không đủ số lượng trong kho (chỉ còn ${p.stock}).` });
+          return res.status(409).json({ message: `Sản phẩm "${p.name}" không đủ số lượng trong kho (chỉ còn ${p.stock}).` });
         }
 
         const itemPrice = p.salePrice || p.originalPrice;
@@ -91,6 +100,7 @@ export class OrderController {
       }
 
       let couponIdToUpdate: string | null = null;
+      let couponMaxUsage = 0;
 
       if (couponCode) {
         const coupon = await prisma.coupon.findUnique({
@@ -135,6 +145,7 @@ export class OrderController {
         
         discountAmount += couponDiscount;
         couponIdToUpdate = coupon.id;
+        couponMaxUsage = coupon.maxUsage;
       }
 
       // Cap discount amount to total amount
@@ -144,9 +155,47 @@ export class OrderController {
 
       const finalAmount = totalAmount - discountAmount;
 
-      // 3. Process Transaction
+      // 3. Process Transaction:
+      // Acquire exclusive X-locks in canonical productId order BEFORE inserting OrderItem (prevents FK S-lock -> X-lock deadlock)
       const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-        // Create Order
+        // Step 3a: Atomic Conditional Stock Deduction (stock >= quantity)
+        for (const item of orderItemsData) {
+          const updated = await tx.product.updateMany({
+            where: {
+              id: item.productId,
+              stock: { gte: item.quantity }
+            },
+            data: {
+              stock: { decrement: item.quantity }
+            }
+          });
+
+          if (updated.count === 0) {
+            throw new OrderConflictError(
+              `Sản phẩm "${item.productName}" đã hết hàng hoặc không đủ số lượng trong kho.`
+            );
+          }
+        }
+
+        // Step 3b: Atomic Coupon Usage Increment (usedCount < maxUsage)
+        if (couponIdToUpdate) {
+          const couponUpdated = await tx.coupon.updateMany({
+            where: {
+              id: couponIdToUpdate,
+              isActive: true,
+              usedCount: { lt: couponMaxUsage }
+            },
+            data: {
+              usedCount: { increment: 1 }
+            }
+          });
+
+          if (couponUpdated.count === 0) {
+            throw new OrderConflictError('Mã giảm giá vừa hết lượt sử dụng.');
+          }
+        }
+
+        // Step 3c: Create Order & OrderItems
         const order = await tx.order.create({
           data: {
             userId,
@@ -155,7 +204,7 @@ export class OrderController {
             customerEmail,
             customerAddress,
             paymentMethod,
-            paymentStatus: 'PENDING', // Luôn PENDING khi tạo đơn, kể cả MOMO — chỉ set PAID khi IPN xác nhận
+            paymentStatus: 'PENDING',
             orderStatus: 'PENDING',
             totalAmount: finalAmount,
             discountAmount,
@@ -172,49 +221,16 @@ export class OrderController {
           }
         });
 
-        // Deduct product stock + ghi StockMovement EXPORT (lịch sử kho phản ánh bán hàng thật)
-        for (const item of orderItemsData) {
-          // Kiểm tra tồn kho thời gian thực trong transaction để tránh race condition
-          const currentProd = await tx.product.findUnique({
-            where: { id: item.productId },
-            select: { stock: true, name: true }
-          });
-
-          if (!currentProd || currentProd.stock < item.quantity) {
-            throw new Error(`OUT_OF_STOCK: Sản phẩm "${currentProd?.name || item.productName}" không đủ số lượng trong kho (chỉ còn ${currentProd?.stock || 0}).`);
-          }
-
-          await tx.product.update({
-            where: { id: item.productId },
-            data: {
-              stock: {
-                decrement: item.quantity
-              }
-            }
-          });
-          // Ghi StockMovement EXPORT tự động — đồng bộ lịch sử kho với bán hàng
-          await tx.stockMovement.create({
-            data: {
-              productId: item.productId,
-              type: 'EXPORT',
-              quantity: item.quantity,
-              note: `Bán hàng - Đơn #${order.id.substring(0, 8).toUpperCase()}`,
-              createdBy: null // hệ thống tự động
-            }
-          });
-        }
-
-        // Update Coupon usage
-        if (couponIdToUpdate) {
-          await tx.coupon.update({
-            where: { id: couponIdToUpdate },
-            data: {
-              usedCount: {
-                increment: 1
-              }
-            }
-          });
-        }
+        // Step 3d: Record StockMovement EXPORT
+        await tx.stockMovement.createMany({
+          data: orderItemsData.map((item) => ({
+            productId: item.productId,
+            type: 'EXPORT',
+            quantity: item.quantity,
+            note: `Bán hàng - Đơn #${order.id.substring(0, 8).toUpperCase()}`,
+            createdBy: null
+          }))
+        });
 
         // Process loyalty points for registered users
         if (userId) {
@@ -292,13 +308,11 @@ export class OrderController {
       });
 
     } catch (error: unknown) {
+      if (error instanceof OrderConflictError) {
+        return res.status(409).json({ message: error.message });
+      }
       console.error('Create order error:', error);
       const errorMsg = getErrorMessage(error);
-      if (errorMsg.includes('OUT_OF_STOCK:')) {
-        return res.status(400).json({
-          message: errorMsg.replace('OUT_OF_STOCK:', '').trim()
-        });
-      }
       return res.status(500).json({ 
         message: errorMsg || 'Đã xảy ra lỗi hệ thống khi xử lý đặt hàng.' 
       });

@@ -7,7 +7,7 @@
     "dev": "nodemon src/index.ts",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/__tests__/core.test.ts",
+    "test": "tsx --test src/__tests__/*.test.ts",
     "build": "prisma generate && tsc",
     "start": "prisma db push --skip-generate && node dist/index.js",
     "prisma:generate": "prisma generate",

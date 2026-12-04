@@ -2,8 +2,10 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { OrderController } from '../controllers/order.controller';
 import { verifyToken, verifyTokenOptional } from '../middleware/auth.middleware';
+import { createIdempotencyMiddleware } from '../middleware/idempotency.middleware';
 
 const router = Router();
+const orderIdempotency = createIdempotencyMiddleware('order-create');
 
 // Giới hạn tạo đơn hàng: Tối đa 20 đơn / 15 phút từ 1 IP để phòng chống bot spam
 const createOrderLimiter = rateLimit({
@@ -23,7 +25,8 @@ const trackOrderLimiter = rateLimit({
   message: { message: 'Bạn đã tra cứu quá nhanh. Vui lòng thử lại sau ít phút.' }
 });
 
-router.post('/', createOrderLimiter, verifyTokenOptional, OrderController.createOrder);
+router.post('/', createOrderLimiter, verifyTokenOptional, orderIdempotency, OrderController.createOrder);
+router.post('/checkout', createOrderLimiter, verifyTokenOptional, orderIdempotency, OrderController.createOrder);
 router.get('/track', trackOrderLimiter, OrderController.trackOrder);
 router.get('/my-orders', verifyToken, OrderController.getMyOrders);
 router.put('/cancel/:id', verifyToken, OrderController.cancelOrder);

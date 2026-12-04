@@ -54,12 +54,12 @@ async function processMomoPaymentResult(realOrderId: string, resultCode: number)
   }
 
   if (resultCode === 0) {
-    // Giao dịch thành công
-    if (order.paymentStatus !== 'PAID') {
-      await prisma.order.update({
-        where: { id: realOrderId },
-        data: { paymentStatus: 'PAID' }
-      });
+    // Giao dịch thành công — Atomic transition PENDING -> PAID để chống gửi email/notification đúp
+    const transitioned = await prisma.order.updateMany({
+      where: { id: realOrderId, paymentStatus: { not: 'PAID' } },
+      data: { paymentStatus: 'PAID' }
+    });
+    if (transitioned.count > 0) {
 
       // Gửi email xác nhận thanh toán
       if (order.customerEmail) {
@@ -144,11 +144,14 @@ async function processVnpayPaymentResult(orderId: string, responseCode: string, 
   }
 
   if (responseCode === '00') {
-    // Thanh toán thành công ➔ Cập nhật PAID
-    await prisma.order.update({
-      where: { id: order.id },
+    // Thanh toán thành công — Atomic transition để chống IPN race condition
+    const transitioned = await prisma.order.updateMany({
+      where: { id: order.id, paymentStatus: { not: 'PAID' } },
       data: { paymentStatus: 'PAID' }
     });
+    if (transitioned.count === 0) {
+      return { rspCode: '02', message: 'Order already confirmed' };
+    }
 
     // Gửi email xác nhận đơn hàng
     if (order.customerEmail) {
