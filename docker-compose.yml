@@ -42,6 +42,7 @@ services:
         condition: service_healthy
 
   db-init:
+    image: techstore-backend:latest
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -55,6 +56,7 @@ services:
     restart: "no"
 
   backend-1:
+    image: techstore-backend:latest
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -80,6 +82,7 @@ services:
         condition: service_completed_successfully
 
   backend-2:
+    image: techstore-backend:latest
     build:
       context: ./backend
       dockerfile: Dockerfile

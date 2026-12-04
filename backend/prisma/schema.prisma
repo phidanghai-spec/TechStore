@@ -4,8 +4,9 @@ datasource db {
 }
 
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+  provider        = "prisma-client-js"
+  binaryTargets   = ["native", "linux-musl-openssl-3.0.x"]
+  previewFeatures = ["fullTextIndex"]
 }
 
 enum Role {
@@ -96,21 +97,31 @@ model Product {
   status        ProductStatus @default(NORMAL)
   imageUrl      String
   description   String        @db.Text // JSON string or text containing specs/description
-  brand         String
-  tags          String        @default("") // Comma separated tags for advanced search
-  isVisible     Boolean       @default(true)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  orderItems    OrderItem[]
-  reviews       ProductReview[]
-  qnas          ProductQna[]
-  warranties    Warranty[]
-  stockMovements StockMovement[]
+  brand            String
+  tags             String        @default("") // Comma separated tags for advanced search
+  searchNormalized String        @default("") @db.VarChar(512) // Accentless lowercase name+brand+tags
+  ramSpec          String?       @db.VarChar(32)
+  storageSpec      String?       @db.VarChar(32)
+  avgRating        Float         @default(0)
+  ratingsCount     Int           @default(0)
+  isVisible        Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  orderItems       OrderItem[]
+  reviews          ProductReview[]
+  qnas             ProductQna[]
+  warranties       Warranty[]
+  stockMovements   StockMovement[]
 
   @@index([isVisible, status])
+  @@index([isVisible, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([isVisible, categoryId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([isVisible, brand, salePrice, createdAt(sort: Desc)])
+  @@index([isVisible, salePrice, id])
   @@index([brand])
   @@index([categoryId])
   @@index([createdAt])
+  @@fulltext([name, brand, tags, searchNormalized])
 }
 
 model Order {

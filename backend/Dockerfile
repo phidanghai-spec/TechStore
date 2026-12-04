@@ -14,7 +14,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./
 COPY prisma ./prisma/
-RUN npm ci --only=production
+RUN npm ci --only=production --no-cache && rm -rf /root/.npm
 RUN npx prisma generate
 COPY --from=builder /app/dist ./dist
 EXPOSE 5000
