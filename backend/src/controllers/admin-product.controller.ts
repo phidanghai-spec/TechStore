@@ -73,7 +73,9 @@ export class AdminProductController {
 
       updateData.name = newName;
       updateData.stock = newStock;
-      updateData.slug = slugifyProductName(newName);
+      if (newName !== existing.name) {
+        updateData.slug = slugifyProductName(newName);
+      }
 
       if (updateData.originalPrice) updateData.originalPrice = parseFloat(updateData.originalPrice);
       if (updateData.salePrice) updateData.salePrice = parseFloat(updateData.salePrice);
