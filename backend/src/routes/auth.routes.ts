@@ -1,18 +1,17 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import { AuthController } from '../controllers/auth.controller';
 import { FacebookAuthController } from '../controllers/auth.facebook.controller';
 import { verifyToken } from '../middleware/auth.middleware';
+import { createRedisSlidingWindowLimiter } from '../middleware/redis-rate-limit.middleware';
 
 const router = Router();
 
-// Rate limiter chống brute-force cho route login: tối đa 5 requests / 15 phút / IP
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 phút
-  max: 5,
-  message: { message: 'Đăng nhập thất bại quá nhiều lần. Vui lòng thử lại sau 15 phút.' },
-  standardHeaders: true,
-  legacyHeaders: false,
+// Distributed Sliding Window Rate Limiter (Redis ZSET Lua): tối đa 5 requests / 15 phút / IP
+const loginLimiter = createRedisSlidingWindowLimiter({
+  scope: 'auth-login',
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.LOGIN_RATE_LIMIT_MAX || 5),
+  message: 'Đăng nhập thất bại quá nhiều lần. Vui lòng thử lại sau 15 phút.',
 });
 
 router.post('/register', AuthController.register);

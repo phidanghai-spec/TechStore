@@ -3,6 +3,7 @@ import { Prisma, ProductStatus } from '@prisma/client';
 import prisma from '../services/prisma.service';
 import { decodeProductCursor, encodeProductCursor } from '../dsa/cursor';
 import { normalizeVietnamese, PrefixTrie } from '../dsa/trie';
+import { CacheService } from '../services/cache.service';
 import { logger } from '../utils/logger';
 
 let suggestionsTrie: PrefixTrie | null = null;
@@ -12,6 +13,8 @@ export function invalidateSuggestionsTrie(): void {
   suggestionsTrie = null;
   trieWarmingPromise = null;
 }
+
+CacheService.registerTrieInvalidator(invalidateSuggestionsTrie);
 
 async function getOrWarmSuggestionsTrie(): Promise<PrefixTrie> {
   if (suggestionsTrie) return suggestionsTrie;
@@ -82,7 +85,13 @@ export class ProductController {
    */
   public static async getCategories(req: Request, res: Response) {
     try {
-      const categories = await prisma.category.findMany();
+      const { data: categories, cacheStatus } = await CacheService.getOrSet(
+        'cache:categories',
+        600,
+        () => prisma.category.findMany(),
+        10_000
+      );
+      res.setHeader('X-Cache', cacheStatus);
       res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
       return res.status(200).json(categories);
     } catch (error) {
@@ -230,6 +239,52 @@ export class ProductController {
         });
       }
 
+      // Cache-Aside for homepage & default catalog page-1 queries (TTL 5 minutes)
+      const isCacheableHomeQuery =
+        !cursorStr && !search && !ram && !storage && !minPrice && !maxPrice && pageNum === 1;
+
+      if (isCacheableHomeQuery) {
+        const homeCacheKey = `cache:home:products:${String(category || 'all')}:${String(brand || 'all')}:${String(status || 'all')}:${limitNum}`;
+        const { data: payload, cacheStatus } = await CacheService.getOrSet(
+          homeCacheKey,
+          300,
+          async () => {
+            const [rows, totalItems] = await Promise.all([
+              prisma.product.findMany({
+                where,
+                include: { category: true },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                take: limitNum + 1,
+              }),
+              prisma.product.count({ where }),
+            ]);
+            const hasNextPage = rows.length > limitNum;
+            const items = hasNextPage ? rows.slice(0, limitNum) : rows;
+            const lastItem = items[items.length - 1];
+            const nextCursor =
+              hasNextPage && lastItem
+                ? encodeProductCursor({ createdAt: lastItem.createdAt, id: lastItem.id })
+                : null;
+            return {
+              products: items,
+              pagination: {
+                totalItems,
+                totalPages: Math.ceil(totalItems / limitNum),
+                currentPage: 1,
+                limit: limitNum,
+                nextCursor,
+                hasNextPage,
+              },
+            };
+          },
+          5000
+        );
+
+        res.setHeader('X-Cache', cacheStatus);
+        res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=60');
+        return res.status(200).json(payload);
+      }
+
       // Backward-compatible offset pagination executed in SQL (NOT loading full table into RAM)
       const skip = (pageNum - 1) * limitNum;
       const [rows, totalItems] = await Promise.all([
@@ -276,51 +331,66 @@ export class ProductController {
     const { slug } = req.params;
 
     try {
-      const product = await prisma.product.findUnique({
-        where: { slug },
-        include: {
-          category: true,
-          reviews: {
-            where: { isApproved: true },
+      const cacheKey = `cache:product:slug:${slug}`;
+      const { data: payload, cacheStatus } = await CacheService.getOrSet(
+        cacheKey,
+        600,
+        async () => {
+          const product = await prisma.product.findUnique({
+            where: { slug },
             include: {
-              user: {
-                select: {
-                  fullName: true,
+              category: true,
+              reviews: {
+                where: { isApproved: true },
+                include: {
+                  user: {
+                    select: {
+                      fullName: true,
+                    },
+                  },
                 },
+                orderBy: { createdAt: 'desc' },
+              },
+              qnas: {
+                where: { isApproved: true },
+                include: {
+                  user: {
+                    select: {
+                      fullName: true,
+                    },
+                  },
+                },
+                orderBy: { createdAt: 'desc' },
               },
             },
-            orderBy: { createdAt: 'desc' },
-          },
-          qnas: {
-            where: { isApproved: true },
-            include: {
-              user: {
-                select: {
-                  fullName: true,
-                },
-              },
-            },
-            orderBy: { createdAt: 'desc' },
-          },
-        },
-      });
+          });
 
-      if (!product) {
+          if (!product) {
+            return null;
+          }
+
+          const ratingsCount = product.reviews.length;
+          const avgRating =
+            ratingsCount > 0
+              ? product.reviews.reduce((acc: number, curr: { rating: number }) => acc + curr.rating, 0) /
+                ratingsCount
+              : product.avgRating;
+
+          return {
+            ...product,
+            avgRating,
+            ratingsCount,
+          };
+        },
+        5000
+      );
+
+      if (!payload) {
         return res.status(404).json({ message: 'Không tìm thấy sản phẩm.' });
       }
 
-      const ratingsCount = product.reviews.length;
-      const avgRating =
-        ratingsCount > 0
-          ? product.reviews.reduce((acc: number, curr: { rating: number }) => acc + curr.rating, 0) /
-            ratingsCount
-          : product.avgRating;
-
-      return res.status(200).json({
-        ...product,
-        avgRating,
-        ratingsCount,
-      });
+      res.setHeader('X-Cache', cacheStatus);
+      return res.status(200).json(payload);
     } catch (error) {
       console.error('Get product detail error:', error);
       return res.status(500).json({ message: 'Lỗi máy chủ khi lấy chi tiết sản phẩm.' });

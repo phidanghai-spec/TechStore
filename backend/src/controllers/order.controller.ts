@@ -4,6 +4,7 @@ import { isRankEligible } from './coupon.controller';
 import prisma from '../services/prisma.service';
 import { MailService } from '../services/mail.service';
 import { SocketService } from '../services/socket.service';
+import { CacheService } from '../services/cache.service';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { getErrorMessage } from '../types/common';
 import { normalizeAndSortOrderItems, OrderItemInput } from '../dsa/lock-order';
@@ -266,6 +267,10 @@ export class OrderController {
 
         return order;
       });
+
+      // Invalidate cached product details & homepage after stock deduction
+      const touchedSlugs = dbProducts.map((p: typeof dbProducts[0]) => p.slug);
+      CacheService.invalidateProduct({ slugs: touchedSlugs }).catch(() => { /* non-blocking */ });
 
       // 4. Send Confirmation Email ONLY for COD orders
       // For MOMO / VNPAY: Email will be sent in payment.controller.ts when payment status changes to PAID.

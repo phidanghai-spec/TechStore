@@ -5,6 +5,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import compression from 'compression';
 import { SocketService } from './services/socket.service';
+import { CacheService } from './services/cache.service';
 import prisma from './services/prisma.service';
 import { logger } from './utils/logger';
 import { HttpError } from './types/common';
@@ -60,8 +61,9 @@ app.use(express.urlencoded({ extended: true }));
 // Serve static uploaded files (sharp optimized images)
 app.use('/uploads', express.static('uploads'));
 
-// Initialize Socket.io
+// Initialize Socket.io & Cross-Node Cache Invalidation Pub/Sub
 SocketService.init(server, FRONTEND_URL);
+CacheService.initInvalidationSubscriber();
 
 // Base route
 app.get('/', (req, res) => {

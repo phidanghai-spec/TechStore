@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import prisma from '../services/prisma.service';
+import { CacheService } from '../services/cache.service';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { isPrismaKnownError } from '../types/common';
 
@@ -41,6 +42,7 @@ export class AdminProductController {
         },
       });
 
+      await CacheService.invalidateProduct({ slug: product.slug });
       return res.status(201).json({ message: 'Thêm sản phẩm mới thành công.', product });
     } catch (error: unknown) {
       console.error('Create product error:', error);
@@ -81,6 +83,7 @@ export class AdminProductController {
         data: updateData,
       });
 
+      await CacheService.invalidateProduct({ slug: product.slug, oldSlug: existing.slug });
       return res.status(200).json({ message: 'Cập nhật sản phẩm thành công.', product });
     } catch (error) {
       console.error('Update product error:', error);
@@ -92,7 +95,8 @@ export class AdminProductController {
     const { id } = req.params;
 
     try {
-      await prisma.product.delete({ where: { id } });
+      const deleted = await prisma.product.delete({ where: { id } });
+      await CacheService.invalidateProduct({ slug: deleted.slug });
       return res.status(200).json({ message: 'Xóa sản phẩm thành công.' });
     } catch (error) {
       console.error('Delete product error:', error);
@@ -141,6 +145,7 @@ export class AdminProductController {
         return { product: updatedProduct, movement };
       });
 
+      await CacheService.invalidateProduct({ slug: result.product.slug });
       return res.status(200).json({
         message: `Nhập kho thành công. Tồn kho hiện tại: ${result.product.stock} sản phẩm.`,
         stock: result.product.stock,
