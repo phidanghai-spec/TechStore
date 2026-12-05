@@ -18,6 +18,27 @@
 
 ---
 
+## 🏗️ Production Architecture, DSA & Quick Start (1-Command Docker)
+
+TechStore.vn has been upgraded for high-concurrency production workloads with horizontal scaling (**Nginx Round-Robin + 2x Backend + Redis 7 + MySQL 8.0**), **Atomic Concurrency Control + Redis Idempotency**, **MySQL Composite/FULLTEXT Indexes + Keyset Pagination**, **L1 LRU + L2 Redis Cache-Aside**, **Sliding Window Lua Rate Limiting**, and **PrefixTrie + MinHeap Top-K Autocomplete**.
+
+- 📐 **System Design, Mermaid Diagram, Before/After Benchmarks & Trade-offs:** see **[ARCHITECTURE.md](./ARCHITECTURE.md)**
+- 📊 **Raw Benchmark Reports:** [benchmarks/baseline.md](./benchmarks/baseline.md) · [benchmarks/after.md](./benchmarks/after.md)
+
+### Quick Start with Docker (Single Command)
+
+```bash
+git clone https://github.com/phidanghai-spec/TechStore.git
+cd TechStore
+docker compose up -d --build
+```
+
+- **Frontend:** http://localhost:3000
+- **API Gateway (Nginx Load Balancer → `backend-1` & `backend-2`):** http://localhost:5000/api/health
+- **Adminer (MySQL UI):** http://localhost:8080
+
+---
+
 ## 📸 Demo
 
 <!-- ============================================================

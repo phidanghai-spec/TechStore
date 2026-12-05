@@ -268,9 +268,9 @@ export class OrderController {
         return order;
       });
 
-      // Invalidate cached product details & homepage after stock deduction
+      // Invalidate cached product details & homepage after stock deduction (keep PrefixTrie intact)
       const touchedSlugs = dbProducts.map((p: typeof dbProducts[0]) => p.slug);
-      CacheService.invalidateProduct({ slugs: touchedSlugs }).catch(() => { /* non-blocking */ });
+      CacheService.invalidateProduct({ slugs: touchedSlugs, invalidateTrie: false }).catch(() => { /* non-blocking */ });
 
       // 4. Send Confirmation Email ONLY for COD orders
       // For MOMO / VNPAY: Email will be sent in payment.controller.ts when payment status changes to PAID.

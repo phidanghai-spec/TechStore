@@ -121,7 +121,12 @@ export class CacheService {
     }
   }
 
-  public static async invalidateProduct(params: { slug?: string; oldSlug?: string; slugs?: string[] }): Promise<void> {
+  public static async invalidateProduct(params: {
+    slug?: string;
+    oldSlug?: string;
+    slugs?: string[];
+    invalidateTrie?: boolean;
+  }): Promise<void> {
     const keys: string[] = [];
     if (params.slug) keys.push(`cache:product:slug:${params.slug}`);
     if (params.oldSlug && params.oldSlug !== params.slug) {
@@ -134,7 +139,11 @@ export class CacheService {
     }
 
     const prefixes = ['cache:home:'];
-    const event: InvalidationEvent = { keys, prefixes, invalidateTrie: true };
+    const event: InvalidationEvent = {
+      keys,
+      prefixes,
+      invalidateTrie: params.invalidateTrie !== false,
+    };
 
     // Apply immediately on current node
     this.applyLocalInvalidation(event);

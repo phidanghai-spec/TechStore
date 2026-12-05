@@ -46,6 +46,9 @@
 6. **Commit Format:** Dùng Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `chore(...)`, `docs(...)`).
 
 ## 6. Additional Documentation Index (Đọc Theo Nhu Cầu)
+- Kiến trúc Production, DSA & Trade-offs: `ARCHITECTURE.md`
+- Đặc tả nâng cấp 6 Phase (Progressive Disclosure): `docs/DSA_PRODUCTION_UPGRADE_BLUEPRINT.md`
+- Báo cáo Benchmark Trước/Sau (`k6` & `EXPLAIN ANALYZE`): `benchmarks/baseline.md`, `benchmarks/after.md`
 - Kiến trúc & Sơ đồ hệ thống: `docs/HE_THONG_KIEN_TRUC_DIAGRAMS.md`
 - Kịch bản Demo sản phẩm: `docs/DEMO_SCRIPT.md` và `KichBan_Demo_TechStore.md`
 - Hướng dẫn triển khai Cloud: `docs/DEPLOY_GUIDE.md`
